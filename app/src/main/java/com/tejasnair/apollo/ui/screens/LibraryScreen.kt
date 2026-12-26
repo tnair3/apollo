@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.VinylSummary
 import com.tejasnair.apollo.ui.components.ActionPill
 import com.tejasnair.apollo.ui.components.EmptyLibrary

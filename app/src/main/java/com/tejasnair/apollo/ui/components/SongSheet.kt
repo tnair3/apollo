@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.PinType
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.ui.theme.FavouritePink
