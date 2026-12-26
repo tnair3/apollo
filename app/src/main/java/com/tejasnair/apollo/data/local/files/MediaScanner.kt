@@ -163,7 +163,7 @@ class MediaScanner(
         return when {
             mime.contains("flac") -> "flac"
             mime.contains("wav")  -> "wav"
-            mime.contains("m4a") || mime.contains("mp4") -> "m4a"
+            mime.contains("m4a") || mime.contains("mp4") || mime.contains("alac") -> "m4a"
             else -> "mp3"
         }
     }
