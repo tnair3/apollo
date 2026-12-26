@@ -4,11 +4,13 @@ package com.tejasnair.apollo.data.local.files
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.PowerManager
+import androidx.annotation.OptIn
 
 // 2. Media3
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -47,6 +49,7 @@ class PlaybackService : MediaSessionService() {
         return mediaSession
     }
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
 
@@ -61,7 +64,7 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val player = ExoPlayer.Builder(this).apply {
+        val player = ExoPlayer.Builder(this, audioDecoders(this)).apply {
             val audioAttributes = AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
