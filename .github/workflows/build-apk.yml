@@ -44,7 +44,7 @@ jobs:
           unset DEBUG_KEYSTORE
 
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew assemblePreview
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -61,7 +61,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk mediaplayer-dev.apk
           git tag -f dev-build
           git push -f origin refs/tags/dev-build
-          notes="Automatic debug build of main at ${GITHUB_SHA::7}, for testing only. It is replaced on every push to main and may be broken. For normal use, download an official release instead (alpha, beta, or full release)."
+          notes="Automatic preview build of main at ${GITHUB_SHA::7}, for testing only. It is replaced on every push to main and may be broken. For normal use, download an official release instead (alpha, beta, or full release)."
           if gh release view dev-build > /dev/null 2>&1; then
             gh release edit dev-build --prerelease --notes "$notes"
           else
