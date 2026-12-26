@@ -1,4 +1,4 @@
-# Media Player
+# Apollo - Android Media Player
 
 ![](https://img.shields.io/badge/In_Active_Development-ff69b4?style=for-the-badge)
 ![Kotlin](https://img.shields.io/badge/Kotlin-C412E2?style=for-the-badge&logo=kotlin&logoColor=white)
