@@ -30,7 +30,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build debug APK
+      - name: Build preview APK
         env:
           DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
         run: |
@@ -50,15 +50,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mediaplayer-build-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/preview/*.apk
           retention-days: 14
+          if-no-files-found: error
 
       - name: Update the dev build
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk mediaplayer-dev.apk
+          cp app/build/outputs/apk/preview/app-preview.apk mediaplayer-dev.apk
           git tag -f dev-build
           git push -f origin refs/tags/dev-build
           notes="Automatic preview build of main at ${GITHUB_SHA::7}, for testing only. It is replaced on every push to main and may be broken. For normal use, download an official release instead (alpha, beta, or full release)."
