@@ -23,5 +23,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MediaPlayer"
+rootProject.name = "Apollo"
 include(":app")

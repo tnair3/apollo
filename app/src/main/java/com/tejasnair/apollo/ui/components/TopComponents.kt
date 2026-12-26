@@ -1,0 +1,155 @@
+package com.tejasnair.apollo.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.navigation.NavController
+import com.tejasnair.apollo.R
+
+@Composable
+fun FilterRow(
+    options: List<String>,
+    selectedIndex: Int,
+    onOptionSelected: (Int) -> Unit
+) {
+    PillGroup(
+        options = options.map { it.lowercase() },
+        selectedIndex = selectedIndex,
+        onSelected = onOptionSelected,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+        selectedColour = MaterialTheme.colorScheme.onBackground,
+        onSelectedColour = MaterialTheme.colorScheme.background,
+        textStyle = MaterialTheme.typography.labelMedium,
+        role = Role.Tab,
+        fitLabels = true
+    )
+}
+
+@Composable
+fun StandardUIBar(
+    navController: NavController,
+    title: String
+) {
+    var showHelp by remember { mutableStateOf(false) }
+
+    if (showHelp) {
+        ShowHelpMessage(
+            title = title,
+            onDismiss = { showHelp = false }
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                .clickable { navController.navigateUp() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.nav_back_arrow),
+                contentDescription = "Back",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.align(Alignment.Center)
+        )
+
+        if (title == "Recordings" || title == "Settings") {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                    .clickable { showHelp = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.help),
+                    contentDescription = "Help",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ShowHelpMessage(
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val rawBodyText = when (title) {
+        "Recordings" -> "This is where your recordings will appear. You can record audio directly in the app and it will be saved here for playback. Placeholder text — replace with your own description."
+        "Settings" -> "v1.0-alpha3\nFull Aesthetic Overhaul\nBetter implementation of Playlists and Vinyls\nBetter upload screen\n\nv1.0-alpha4\nRecording and Audio Trimming\nLibrary Export\nFurther Aesthetic Customisation"
+        else -> "Help is not available for this screen."
+    }
+
+    val annotatedBodyText = buildAnnotatedString {
+        append(rawBodyText)
+
+        if (title == "Settings") {
+            val versionRegex = Regex("""v\d+\.\d+-\w+|Planned""")
+            versionRegex.findAll(rawBodyText).forEach { matchResult ->
+                addStyle(
+                    style = SpanStyle(textDecoration = TextDecoration.Underline),
+                    start = matchResult.range.first,
+                    end = matchResult.range.last + 1
+                )
+            }
+        }
+    }
+
+    val heading = if (title == "Settings") "Upcoming Features" else title
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(heading) },
+        text = {
+            Text(
+                text = annotatedBodyText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Got it")
+            }
+        }
+    )
+}

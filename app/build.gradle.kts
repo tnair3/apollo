@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-    namespace = "com.tejasnair.mediaplayer"
+    namespace = "com.tejasnair.apollo"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -18,7 +18,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.tejasnair.mediaplayer"
+        applicationId = "com.tejasnair.apollo"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
