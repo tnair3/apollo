@@ -49,7 +49,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mediaplayer-build-${{ github.run_number }}
+          name: apollo-build-${{ github.run_number }}
           path: app/build/outputs/apk/preview/*.apk
           retention-days: 14
           if-no-files-found: error
@@ -59,7 +59,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/preview/app-preview.apk mediaplayer-dev.apk
+          cp app/build/outputs/apk/preview/app-preview.apk apollo-dev.apk
           git tag -f dev-build
           git push -f origin refs/tags/dev-build
           notes="Automatic preview build of main at ${GITHUB_SHA::7}, for testing only. It is replaced on every push to main and may be broken. For normal use, download an official release instead (alpha, beta, or full release)."
@@ -68,4 +68,4 @@ jobs:
           else
             gh release create dev-build --prerelease --title "Latest Dev Build" --notes "$notes"
           fi
-          gh release upload dev-build mediaplayer-dev.apk --clobber
+          gh release upload dev-build apollo-dev.apk --clobber
