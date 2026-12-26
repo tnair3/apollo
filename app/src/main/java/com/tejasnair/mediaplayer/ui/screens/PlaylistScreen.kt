@@ -4,14 +4,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,14 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -51,13 +42,13 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.PinType
 import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.SongToPlaylist
+import com.tejasnair.mediaplayer.ui.components.DashedButton
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
@@ -131,11 +122,18 @@ private fun PlaylistPage(
     var removed by remember { mutableStateOf<SongToPlaylist?>(null) }
 
     val listState = rememberLazyListState()
-    val drag = remember { ListDrag<Song> { it.songId } }
-    val shownSongs = drag.draft ?: songs
+    val order = remember { ListDrag<Song> { it.songId } }
+    val shownSongs = order.draft ?: songs
     val canReorder = isEditing && !playlist.sortByTitle
-    LaunchedEffect(songs) { drag.clear() }
-    AutoScroll(drag, listState, bottomEdge = with(LocalDensity.current) { LocalDockPadding.current.toPx() })
+    LaunchedEffect(songs) { order.clear() }
+    val density = LocalDensity.current
+    val drag = rememberRowDrag(
+        listState = listState,
+        mover = order,
+        scale = 1.02f,
+        topEdge = WindowInsets.safeDrawing.getTop(density).toFloat(),
+        bottomEdge = with(density) { LocalDockPadding.current.toPx() }
+    )
 
     LaunchedEffect(removed) {
         if (removed != null) {
@@ -177,6 +175,7 @@ private fun PlaylistPage(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
+            userScrollEnabled = drag.key == null,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = LocalDockPadding.current)
         ) {
@@ -195,10 +194,12 @@ private fun PlaylistPage(
                             onBack = { navController.navigateUp() },
                             onTogglePin = { libraryViewModel.togglePin(PinType.PLAYLIST, id) },
                             optionsLabel = "Playlist options",
-                            editButton = { EditButton(isEditing, onClick = ::toggleEditing) }
+                            moreButtons = { EditButton(isEditing, onClick = ::toggleEditing) }
                         ) { choose ->
-                            StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") {
-                                choose { playbackViewModel.addAlbumToQueue(songs) }
+                            if (playbackViewModel.canAddToQueue) {
+                                StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") {
+                                    choose { playbackViewModel.addAlbumToQueue(songs) }
+                                }
                             }
                             StyledDropdownItem(
                                 icon = if (playlist.sortByTitle) R.drawable.sort else R.drawable.sort_name,
@@ -240,7 +241,13 @@ private fun PlaylistPage(
                 }
             }
 
-            item(key = "add") { AddSongsButton(onClick = { navController.openPlaylistPicker(id) }) }
+            item(key = "add") {
+                DashedButton(
+                    label = "Add songs",
+                    onClick = { navController.openPlaylistPicker(id) },
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                )
+            }
 
             val hint = when {
                 songs.isEmpty() -> "No songs yet"
@@ -250,25 +257,17 @@ private fun PlaylistPage(
             if (hint != null) item(key = "hint") { Hint(hint) }
 
             itemsIndexed(shownSongs, key = { _, song -> song.songId }) { place, song ->
-                val isDragged = song.songId == drag.draggedKey
-
                 fun moveBy(places: Int): Boolean {
                     saveOrder(shownSongs.toMutableList().apply { add(place + places, removeAt(place)) })
                     return true
                 }
 
                 SwipeToRemove(
-                    enabled = isEditing && drag.draggedKey == null,
+                    enabled = isEditing && drag.key == null,
                     onRemove = { remove(song) },
                     modifier = Modifier
-                        .then(if (isDragged) Modifier else Modifier.animateItem())
-                        .zIndex(if (isDragged) 1f else 0f)
-                        .graphicsLayer {
-                            translationY = if (isDragged) drag.offset else 0f
-                            scaleX = if (isDragged) 1.02f else 1f
-                            scaleY = scaleX
-                        }
-                        .onSizeChanged { drag.rowHeight = it.height }
+                        .then(if (drag.isRaised(song.songId)) Modifier else Modifier.animateItem())
+                        .draggedBy(drag, song.songId)
                         .padding(horizontal = 14.dp)
                         .semantics {
                             if (canReorder) customActions = buildList {
@@ -296,9 +295,15 @@ private fun PlaylistPage(
                                 if (canReorder) {
                                     DragHandle(
                                         title = song.title,
-                                        onDragStart = { drag.start(shownSongs, song) },
+                                        onDragStart = {
+                                            order.start(shownSongs, song)
+                                            drag.start(song.songId)
+                                        },
                                         onDrag = drag::move,
-                                        onDragEnd = { drag.end()?.let(::saveOrder) }
+                                        onDragEnd = {
+                                            drag.end()
+                                            order.end()?.let(::saveOrder)
+                                        }
                                     )
                                 }
                             }
@@ -407,45 +412,6 @@ private fun EditableCover(summary: PlaylistSummary, isEditing: Boolean, onClick:
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun AddSongsButton(onClick: () -> Unit) {
-    val outline = MaterialTheme.colorScheme.outline
-    val shape = RoundedCornerShape(20.dp)
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-            .heightIn(min = 54.dp)
-            .clip(shape)
-            .drawBehind {
-                val width = 2.dp.toPx()
-                drawRoundRect(
-                    color = outline,
-                    topLeft = Offset(width / 2, width / 2),
-                    size = Size(size.width - width, size.height - width),
-                    cornerRadius = CornerRadius(19.dp.toPx()),
-                    style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
-                )
-            }
-            .clickable(role = Role.Button, onClick = onClick)
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.add),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = "Add songs",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onBackground
-        )
     }
 }
 

@@ -11,16 +11,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
-import com.tejasnair.mediaplayer.data.model.FullVinylRecord
 import com.tejasnair.mediaplayer.data.model.PinType
 import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.SongToPlaylist
-import com.tejasnair.mediaplayer.data.model.Vinyl
-import com.tejasnair.mediaplayer.data.model.VinylSide
+import com.tejasnair.mediaplayer.data.model.VinylDraft
+import com.tejasnair.mediaplayer.data.model.VinylSummary
 import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
+import com.tejasnair.mediaplayer.data.repository.SettingsRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
 import com.tejasnair.mediaplayer.ui.components.LibrarySort
@@ -67,8 +67,15 @@ class LibraryViewModel(
     val playlistSummaries: StateFlow<List<PlaylistSummary>> = playlistRepository.summaries
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val allVinyls: StateFlow<List<FullVinylRecord>> = vinylRepository.allVinyls
+    val vinylSummaries: StateFlow<List<VinylSummary>> = vinylRepository.summaries
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val settings = SettingsRepository(application)
+
+    /** Null when no vinyl is featured, or when the one that was has been deleted. */
+    val featuredVinyl: StateFlow<VinylSummary?> =
+        combine(vinylSummaries, settings.featuredVinylId) { vinyls, id -> vinyls.find { it.vinyl.vinylId == id } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // --- LIBRARY TABS ---
 
@@ -94,8 +101,8 @@ class LibraryViewModel(
             shownPlaylists(playlists, search, sort)
         }.inBackground()
 
-    val shownVinyls: StateFlow<List<FullVinylRecord>> =
-        combine(allVinyls, snapshotFlow { librarySearch }) { vinyls, search ->
+    val shownVinyls: StateFlow<List<VinylSummary>> =
+        combine(vinylSummaries, snapshotFlow { librarySearch }) { vinyls, search ->
             shownVinyls(vinyls, search)
         }.inBackground()
 
@@ -199,67 +206,33 @@ class LibraryViewModel(
 
     // --- VINYLS ---
 
-    fun getFullVinylRecordById(vinylId: String): Flow<FullVinylRecord?> =
-        vinylRepository.getFullVinylRecordById(vinylId)
+    suspend fun getVinylDraft(vinylId: String): VinylDraft? = vinylRepository.getDraft(vinylId)
 
-    suspend fun createVinyl(vinyl: Vinyl) {
-        vinylRepository.createVinyl(vinyl)
+    /** Saves a new or edited vinyl, even if its page is closed before that is done. */
+    fun saveVinyl(draft: VinylDraft, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            vinylRepository.saveVinyl(draft)
+            onSaved()
+        }
     }
 
-    suspend fun createVinylSide(side: VinylSide) {
-        vinylRepository.createVinylSide(side)
+    fun setVinylCover(vinylId: String, picked: Uri) {
+        viewModelScope.launch { vinylRepository.setCover(vinylId, picked) }
+    }
+
+    /** Features a vinyl in place of any other, or none of them when [vinylId] is null. */
+    fun setFeaturedVinyl(vinylId: String?) {
+        viewModelScope.launch { settings.setFeaturedVinyl(vinylId) }
     }
 
     fun deleteVinyl(vinylId: String) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.deleteVinyl(vinylId) }
+        viewModelScope.launch { vinylRepository.deleteVinyl(vinylId) }
     }
 
-    fun updateVinylDetails(vinylId: String, title: String, artist: String?) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.updateVinylDetails(vinylId, title, artist) }
-    }
-
-    fun updateVinylCoverArt(vinylId: String, coverArtUri: String?) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.updateVinylCoverArt(vinylId, coverArtUri) }
-    }
-
-    fun updateVinylSideName(vinylSideId: String, newName: String) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.updateVinylSideName(vinylSideId, newName) }
-    }
-
-    fun deleteVinylSide(vinylSideId: String) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.deleteVinylSide(vinylSideId) }
-    }
-
-    fun addSongToVinylSide(songId: String, vinylSideId: String, trackPosition: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.addSongToVinylSide(songId, vinylSideId, trackPosition)
-        }
-    }
-
-    fun addSongsToVinylSide(songIds: List<String>, vinylSideId: String, startPosition: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.addSongsToVinylSide(songIds, vinylSideId, startPosition)
-        }
-    }
-
-    fun removeSongFromVinylSide(vinylSideId: String, songId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.removeSongFromVinylSide(vinylSideId, songId)
-        }
-    }
-
-    fun reorderVinylSide(vinylSideId: String, orderedSongIds: List<String>) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.reorderVinylSide(vinylSideId, orderedSongIds)
-        }
-    }
+    fun getSongsBySide(vinylId: String): Flow<Map<String, List<Song>>> = vinylRepository.getSongsBySide(vinylId)
 
     fun getSongsInVinylSide(vinylSideId: String): Flow<List<Song>> =
         vinylRepository.getSongsInVinylSide(vinylSideId)
-
-    fun copyVinylImageToInternalStorage(uri: android.net.Uri, vinylId: String): String? {
-        return vinylRepository.copyVinylImageToInternalStorage(uri, vinylId)
-    }
 
     // --- LIBRARY MANAGEMENT ---
 

@@ -46,6 +46,7 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -98,6 +99,7 @@ import com.tejasnair.mediaplayer.ui.components.SkipIndicator
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.components.WavySlider
 import com.tejasnair.mediaplayer.ui.components.formatTime
+import com.tejasnair.mediaplayer.ui.components.holdWhileClosing
 import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -162,18 +164,25 @@ private fun readSampleRate(filePath: String): Int? {
     }
 }
 
-/** The full player. The queue opens over it and comes back with back or its own back button. */
+/** The full player, or a turntable for a vinyl. The queue, or the vinyl's tracks, opens over it and comes back with back or its own back button. */
 @Composable
 fun NowPlayingScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
+    cover: String?,
     onBackClick: () -> Unit,
+    spin: MutableFloatState,
     artworkAlpha: () -> Float = { 1f },
     onArtworkPositioned: (LayoutCoordinates?) -> Unit = {}
 ) {
     val allSongs by libraryViewModel.allSongs.collectAsState()
     val currentSong = allSongs.find { it.songId == playbackViewModel.currentSongId }
     var showQueue by rememberSaveable { mutableStateOf(false) }
+
+    val side = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, playbackViewModel.playingSide)
+    val vinyls by libraryViewModel.vinylSummaries.collectAsState()
+    val vinyl = side?.let { playing -> vinyls.find { it.vinyl.vinylId == playing.vinylId } }
+    val songsById = remember(allSongs) { allSongs.associateBy { it.songId } }
 
     HideStatusBar()
     BackHandler(enabled = showQueue) { showQueue = false }
@@ -199,13 +208,33 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            PlayerBackdrop(artUri = currentSong?.songArtUri)
+            PlayerBackdrop(artUri = cover)
 
-            if (isQueue) {
+            if (isQueue && vinyl != null) {
+                SideTracksScreen(
+                    vinyl = vinyl,
+                    playingSideId = side.sideId,
+                    songsById = songsById,
+                    playbackViewModel = playbackViewModel,
+                    onBack = { showQueue = false }
+                )
+            } else if (isQueue) {
                 QueueScreen(
                     libraryViewModel = libraryViewModel,
                     playbackViewModel = playbackViewModel,
                     onBack = { showQueue = false }
+                )
+            } else if (vinyl != null) {
+                VinylPlayerPage(
+                    summary = vinyl,
+                    songsById = songsById,
+                    cover = cover,
+                    playbackViewModel = playbackViewModel,
+                    onClose = onBackClick,
+                    onOpenTracks = { showQueue = true },
+                    spin = spin,
+                    labelAlpha = artworkAlpha,
+                    onLabelPositioned = onArtworkPositioned
                 )
             } else {
                 PlayerPage(
@@ -345,14 +374,17 @@ private fun PlayerPage(
         }
 
         TopRow(
-            album = song?.album.orEmpty(),
-            onClose = onClose,
-            onShowDetails = { showDetails = true },
-            onClearQueue = {
-                playbackViewModel.dismissQueue()
-                onClose()
+            title = song?.album.orEmpty(),
+            onClose = onClose
+        ) { choose ->
+            StyledDropdownItem(R.drawable.info, "Song details") { choose { showDetails = true } }
+            StyledDropdownItem(R.drawable.options_delete, "Clear queue", tint = MaterialTheme.colorScheme.error) {
+                choose {
+                    playbackViewModel.dismissQueue()
+                    onClose()
+                }
             }
-        )
+        }
 
         // Sits right under the top row, with any spare height left at the bottom
         Column(
@@ -396,12 +428,12 @@ private fun PlayerPage(
 
 // Top
 
+/** Every item in [menu] closes it through its `choose`. */
 @Composable
-private fun TopRow(
-    album: String,
+internal fun TopRow(
+    title: String,
     onClose: () -> Unit,
-    onShowDetails: () -> Unit,
-    onClearQueue: () -> Unit
+    menu: @Composable (choose: (action: () -> Unit) -> Unit) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -409,7 +441,7 @@ private fun TopRow(
         PlayerRoundButton(iconRes = R.drawable.chevron_down, contentDescription = "Close player", onClick = onClose)
 
         Text(
-            text = album,
+            text = title,
             style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
@@ -430,21 +462,9 @@ private fun TopRow(
                 shape = RoundedCornerShape(20.dp),
                 containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)
             ) {
-                StyledDropdownItem(
-                    icon = R.drawable.info,
-                    label = "Song details",
-                    tint = MaterialTheme.colorScheme.onSurface
-                ) {
+                menu { action ->
                     showMenu = false
-                    onShowDetails()
-                }
-                StyledDropdownItem(
-                    icon = R.drawable.options_delete,
-                    label = "Clear queue",
-                    tint = MaterialTheme.colorScheme.error
-                ) {
-                    showMenu = false
-                    onClearQueue()
+                    action()
                 }
             }
         }
@@ -532,7 +552,8 @@ private fun ColumnScope.Artwork(
                     }
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(playbackViewModel.canSkip) {
+                if (!playbackViewModel.canSkip) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         if (offsetX > swipeThreshold) playbackViewModel.skipToPreviousForce()
@@ -642,8 +663,9 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
-    val hasNext = playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-            playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL
+    val hasNext = playbackViewModel.canSkip &&
+            (playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
+                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL)
 
     // The play button is a rounded square while playing and a circle while paused
     val playCorner by animateDpAsState(if (isPlaying) 26.dp else 41.dp, label = "playCorner")
@@ -660,6 +682,7 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
             iconRes = R.drawable.song_previous,
             contentDescription = "Previous song",
             onClick = playbackViewModel::skipToPrevious,
+            enabled = playbackViewModel.canSkip,
             shape = CircleShape,
             colour = sideColour,
             contentColour = onSideColour,
@@ -721,6 +744,7 @@ private fun ToggleButtons(
             state = if (isShuffleOn) "On" else "Off",
             isOn = isShuffleOn,
             onClick = playbackViewModel::toggleShuffle,
+            enabled = playbackViewModel.canSkip,
             shape = RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner),
             modifier = Modifier.weight(1f)
         )
@@ -738,6 +762,7 @@ private fun ToggleButtons(
             },
             isOn = repeatMode != Player.REPEAT_MODE_OFF,
             onClick = playbackViewModel::toggleRepeatMode,
+            enabled = playbackViewModel.canSkip,
             shape = RoundedCornerShape(inner),
             modifier = Modifier.weight(1f)
         )
@@ -761,7 +786,8 @@ private fun ToggleButton(
     isOn: Boolean,
     onClick: () -> Unit,
     shape: Shape,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val colour by animateColorAsState(
         if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -780,6 +806,7 @@ private fun ToggleButton(
         colour = colour,
         contentColour = contentColour,
         iconSize = 23,
+        enabled = enabled,
         modifier = modifier.semantics { if (state != null) stateDescription = state }
     )
 }

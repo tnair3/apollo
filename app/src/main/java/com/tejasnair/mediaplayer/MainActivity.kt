@@ -57,14 +57,19 @@ import com.tejasnair.mediaplayer.ui.components.CoverFlights
 import com.tejasnair.mediaplayer.ui.components.ExpandingPlayerBound
 import com.tejasnair.mediaplayer.ui.components.LocalAlbumPeek
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.NowPlaying
 import com.tejasnair.mediaplayer.ui.components.PlayerPosition
 import com.tejasnair.mediaplayer.ui.components.UploadToast
 import com.tejasnair.mediaplayer.ui.components.dockPadding
+import com.tejasnair.mediaplayer.ui.components.nowPlaying
 import com.tejasnair.mediaplayer.ui.components.rememberPlayerSheetState
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.navigation.ALBUM_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.NEW_VINYL_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.VINYL_EDITOR_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.VINYL_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.backEnter
 import com.tejasnair.mediaplayer.ui.navigation.backExit
 import com.tejasnair.mediaplayer.ui.navigation.openEnter
@@ -163,7 +168,16 @@ class MainActivity : ComponentActivity() {
 
             val savedAppearance by settingsViewModel.appearance.collectAsState()
             val appearance = savedAppearance ?: return@setContent
-            val artworkSeed = rememberArtworkSeed(currentSong?.songArtUri)
+            // A vinyl keeps its own title, cover and colours all the way through
+            val vinyls by libraryViewModel.vinylSummaries.collectAsState()
+            val playingSide = playbackViewModel.playingSide
+            val playingVinyl = vinyls.find { it.vinyl.vinylId == playingSide?.vinylId }
+            val currentPlaying = nowPlaying(currentSong ?: lastSong, playingVinyl, playingSide?.sideId)
+            // Kept after the queue is cleared, like the song
+            var lastPlaying by remember { mutableStateOf<NowPlaying?>(null) }
+            LaunchedEffect(currentPlaying, hasSong) { if (hasSong) lastPlaying = currentPlaying }
+            val shownPlaying = if (hasSong) currentPlaying else lastPlaying
+            val artworkSeed = rememberArtworkSeed(shownPlaying?.cover)
 
             MediaPlayerTheme(
                 appearance = appearance,
@@ -175,6 +189,9 @@ class MainActivity : ComponentActivity() {
                 val tabRetaps = remember { MutableSharedFlow<BottomTab>(extraBufferCapacity = 1) }
                 val currentEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
+
+                // A vinyl is edited on its own page, so the route can't say when to hide the dock
+                var isEditingVinyl by remember { mutableStateOf(false) }
 
                 // Album and playlist pages belong to the tab they were opened from
                 var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
@@ -212,17 +229,33 @@ class MainActivity : ComponentActivity() {
                             composable("upload") { UploadScreen(navController, uploadViewModel) }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
                             composable(
-                                route = "vinyl/{vinylId}",
-                                arguments = listOf(navArgument(name = "vinylId") { type = NavType.StringType })
+                                route = VINYL_ROUTE,
+                                arguments = listOf(navArgument("vinylId") { type = NavType.StringType })
                             ) { backStackEntry ->
                                 val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
-                                VinylDetailsScreen(
-                                    vinylId = vinylId,
-                                    libraryViewModel = libraryViewModel,
-                                    playbackViewModel = playbackViewModel,
-                                    navController = navController,
-                                    onOpenPlayer = openPlayer
-                                )
+                                CoverFlightPage {
+                                    VinylScreen(
+                                        vinylId, libraryViewModel, playbackViewModel, navController, openPlayer,
+                                        onEditingChange = { isEditingVinyl = it }
+                                    )
+                                }
+                            }
+                            composable(
+                                route = VINYL_EDITOR_ROUTE,
+                                arguments = listOf(navArgument("vinylId") { type = NavType.StringType })
+                            ) { backStackEntry ->
+                                val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
+                                CoverFlightPage {
+                                    VinylScreen(
+                                        vinylId, libraryViewModel, playbackViewModel, navController, openPlayer,
+                                        opensInEditor = true
+                                    )
+                                }
+                            }
+                            composable(NEW_VINYL_ROUTE) {
+                                CoverFlightPage {
+                                    VinylScreen(null, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                }
                             }
                             composable(
                                 route = ALBUM_ROUTE,
@@ -257,13 +290,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AnimatedVisibility(
-                        visible = showsDock(currentRoute),
+                        visible = showsDock(currentRoute) && !isEditingVinyl,
                         enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut(),
                         modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
                         BottomDock(
-                            song = currentSong ?: lastSong,
+                            playing = shownPlaying,
                             hasSong = hasSong,
                             sheetState = sheetState,
                             selectedTab = selectedTab,
@@ -283,7 +316,7 @@ class MainActivity : ComponentActivity() {
 
                     ExpandingPlayerBound(
                         state = sheetState,
-                        song = currentSong ?: lastSong,
+                        playing = shownPlaying,
                         onClose = closePlayer,
                         playbackViewModel = playbackViewModel,
                         libraryViewModel = libraryViewModel

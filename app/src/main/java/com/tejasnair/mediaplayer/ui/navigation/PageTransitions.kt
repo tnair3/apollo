@@ -26,7 +26,7 @@ internal enum class PageMove {
     /** One bottom tab to another. */
     TAB,
 
-    /** To or from an album or playlist, whose cover flies into place. */
+    /** To or from an album, playlist or vinyl, whose cover flies into place. */
     COVER,
 
     /** Anything else slides across. */
@@ -40,7 +40,7 @@ internal fun pageMove(from: String?, to: String?): PageMove = when {
     else -> PageMove.SLIDE
 }
 
-private val coverRoutes = setOf(ALBUM_ROUTE, PLAYLIST_ROUTE)
+private val coverRoutes = setOf(ALBUM_ROUTE, PLAYLIST_ROUTE, VINYL_ROUTE, VINYL_EDITOR_ROUTE)
 
 /** 1 when moving to a tab further right in the bottom bar, or -1 for one further left. */
 internal fun tabDirection(from: String?, to: String?): Int {
