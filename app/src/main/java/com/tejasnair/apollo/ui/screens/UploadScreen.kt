@@ -64,7 +64,7 @@ internal enum class UploadStage { EMPTY, BACKLOG, UPLOADING, FINISHED }
 
 internal fun stageOf(batch: UploadBatch): UploadStage = when {
     batch.files.isEmpty() -> UploadStage.EMPTY
-    !batch.isStarted -> UploadStage.BACKLOG
+    batch.isWaiting -> UploadStage.BACKLOG
     batch.isUploading -> UploadStage.UPLOADING
     else -> UploadStage.FINISHED
 }

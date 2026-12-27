@@ -41,7 +41,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -61,6 +60,7 @@ import com.tejasnair.apollo.data.local.files.UploadBatch
 import com.tejasnair.apollo.data.local.files.UploadFile
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatBytes
+import com.tejasnair.apollo.ui.components.progressRing
 import kotlin.math.hypot
 
 @Composable
@@ -208,21 +208,7 @@ private fun ProgressRing(percent: Int, modifier: Modifier = Modifier) {
                 contentDescription = "$percent percent uploaded"
                 progressBarRangeInfo = ProgressBarRangeInfo(percent / 100f, 0f..1f)
             }
-            .drawBehind {
-                val width = 16.dp.toPx()
-                val topLeft = Offset(width / 2, width / 2)
-                val arc = Size(size.width - width, size.height - width)
-                drawArc(colours.primaryContainer, 0f, 360f, useCenter = false, topLeft, arc, style = Stroke(width))
-                if (fraction > 0f) drawArc(
-                    color = colours.primary,
-                    startAngle = -90f,
-                    sweepAngle = 360f * fraction,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arc,
-                    style = Stroke(width, cap = StrokeCap.Round)
-                )
-            }
+            .progressRing({ fraction }, width = 16.dp, colour = colours.primary, track = colours.primaryContainer)
     ) {
         Text(
             text = "$percent%",

@@ -2,6 +2,7 @@ package com.tejasnair.apollo.data.local.files
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +10,7 @@ import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -16,6 +18,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.tejasnair.apollo.MainActivity
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.local.database.MusicDatabase
 import com.tejasnair.apollo.data.repository.SongRepository
@@ -30,6 +33,9 @@ class UploadWorker(
 ) : CoroutineWorker(context, params) {
 
     companion object {
+        /** What a notification asks for when it is tapped. */
+        const val ACTION_OPEN_UPLOADS = "com.tejasnair.apollo.OPEN_UPLOADS"
+
         private const val WORK_NAME = "upload"
         const val CHANNEL_ID = "upload_channel"
         const val NOTIFICATION_ID_PROGRESS = 201
@@ -43,6 +49,9 @@ class UploadWorker(
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(WORK_NAME, policy, OneTimeWorkRequestBuilder<UploadWorker>().build())
         }
+
+        /** Takes away the notification of a finished upload, once its results have been seen. */
+        fun hideResults(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_DONE)
     }
 
     private val notificationManager =
@@ -95,12 +104,13 @@ class UploadWorker(
         createChannel()
         val percent = if (total > 0) ((completed.toFloat() / total) * 100).toInt() else 0
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle("Importing songs")
+            .setContentTitle("Uploading songs")
             .setContentText("$percent%  ·  $completed of $total")
             .setSmallIcon(R.drawable.nav_upload)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(total, completed, false)
+            .setContentIntent(openUploads())
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         return ForegroundInfo(
@@ -117,15 +127,26 @@ class UploadWorker(
     private fun showDoneNotification(counts: ImportCounts) {
         createChannel()
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle("Import complete")
+            .setContentTitle(if (counts.added > 0) "Upload complete" else "Nothing new added")
             .setContentText(counts.summary())
             .setSmallIcon(R.drawable.nav_upload)
             .setAutoCancel(true)
+            .setContentIntent(openUploads())
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         notificationManager.notify(NOTIFICATION_ID_DONE, notification)
     }
+
+    private fun openUploads(): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java).apply {
+            action = ACTION_OPEN_UPLOADS
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        },
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
     private fun releasePermission(uri: Uri) {
         try {
@@ -139,9 +160,9 @@ class UploadWorker(
     private fun createChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Song imports",
+            "Uploads",
             NotificationManager.IMPORTANCE_LOW
-        ).apply { description = "Shows progress while importing songs" }
+        ).apply { description = "Shows progress while uploading songs" }
         notificationManager.createNotificationChannel(channel)
     }
 }

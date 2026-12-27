@@ -45,10 +45,13 @@ class UploadStoreTest {
     @Test
     fun files_waitUntilTheUploadIsStarted() = runBlocking {
         val store = reopen()
+        assertFalse(store.batch.value.isWaiting)
         store.add(files("a"))
         assertEquals(null, store.next())
+        assertTrue(store.batch.value.isWaiting)
         assertFalse(store.batch.value.isUploading)
         store.start()
+        assertFalse(store.batch.value.isWaiting)
         assertEquals(0, store.next()?.index)
     }
 

@@ -18,6 +18,9 @@ data class UploadBatch(val files: List<UploadFile> = emptyList(), val isStarted:
 
     /** The files that weren't added, either because they failed or because they are duplicates. */
     val notAdded: List<UploadFile> get() = files.filter { it.result != null && it.result != ImportResult.Added }
+
+    /** Whether files have been chosen but the upload hasn't been started. */
+    val isWaiting: Boolean get() = !isStarted && files.isNotEmpty()
     val isUploading: Boolean get() = isStarted && done < files.size
     val isFinished: Boolean get() = isStarted && files.isNotEmpty() && done == files.size
 

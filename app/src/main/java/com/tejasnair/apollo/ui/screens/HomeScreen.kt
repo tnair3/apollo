@@ -30,8 +30,10 @@ import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.LocalDockPadding
 import com.tejasnair.apollo.ui.components.PageHeader
+import com.tejasnair.apollo.ui.components.UploadPill
 import com.tejasnair.apollo.ui.theme.ThemedScreen
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
+import com.tejasnair.apollo.ui.viewmodel.UploadViewModel
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.time.Duration.Companion.minutes
@@ -55,10 +57,13 @@ private fun currentHour() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 @Composable
 fun HomeScreen(
     libraryViewModel: LibraryViewModel,
+    uploadViewModel: UploadViewModel,
     navController: NavController
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
     val albums by libraryViewModel.albums.collectAsState()
+    val batch by uploadViewModel.batch.collectAsState()
+    val fileProgress = uploadViewModel.fileProgress.collectAsState()
 
     var hour by remember { mutableIntStateOf(currentHour()) }
     LaunchedEffect(Unit) {
@@ -86,11 +91,7 @@ fun HomeScreen(
                 path = "~/home",
                 title = greeting,
                 actions = {
-                    HeaderButton(
-                        iconRes = R.drawable.nav_upload,
-                        contentDescription = "Upload music",
-                        onClick = { navController.navigate("upload") }
-                    )
+                    UploadPill(batch, { fileProgress.value }, onClick = { navController.navigate("upload") })
                     HeaderButton(
                         iconRes = R.drawable.nav_settings,
                         contentDescription = "Settings",

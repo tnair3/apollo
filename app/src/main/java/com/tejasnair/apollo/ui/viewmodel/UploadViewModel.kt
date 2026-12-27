@@ -12,21 +12,10 @@ import com.tejasnair.apollo.data.local.files.UploadStore
 import com.tejasnair.apollo.data.local.files.UploadWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-data class UploadProgress(
-    val isUploading: Boolean = false,
-    val completed: Int = 0,
-    val total: Int = 0
-) {
-    val percent: Int get() = if (total > 0) ((completed.toFloat() / total) * 100).toInt() else 0
-}
 
 class UploadViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -35,10 +24,6 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
 
     val batch: StateFlow<UploadBatch> = store.batch
     val fileProgress: StateFlow<Float> = store.fileProgress.asStateFlow()
-
-    val uploadProgress: StateFlow<UploadProgress> = store.batch
-        .map { UploadProgress(it.isUploading, completed = it.done, total = it.files.size) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, UploadProgress())
 
     /** Whether files are being looked up. That takes a moment for a big folder. */
     val isReading: StateFlow<Boolean> get() = _isReading
@@ -85,6 +70,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
     fun startUpload() {
         viewModelScope.launch {
             store.start()
+            UploadWorker.hideResults(getApplication())
             UploadWorker.start(getApplication())
         }
     }
@@ -93,6 +79,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
     fun clear() {
         viewModelScope.launch {
             store.clear()
+            UploadWorker.hideResults(getApplication())
             if (store.batch.value.files.isEmpty()) withContext(Dispatchers.IO) { chosenFiles.releaseAccess() }
         }
     }

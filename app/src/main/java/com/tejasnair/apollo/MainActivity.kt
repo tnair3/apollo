@@ -1,6 +1,7 @@
 package com.tejasnair.apollo
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.os.Build
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import com.tejasnair.apollo.data.local.database.MusicDatabase
+import com.tejasnair.apollo.data.local.files.UploadWorker
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.repository.PinRepository
 import com.tejasnair.apollo.data.repository.PlaylistRepository
@@ -59,7 +61,6 @@ import com.tejasnair.apollo.ui.components.LocalAlbumPeek
 import com.tejasnair.apollo.ui.components.LocalDockPadding
 import com.tejasnair.apollo.ui.components.NowPlaying
 import com.tejasnair.apollo.ui.components.PlayerPosition
-import com.tejasnair.apollo.ui.components.UploadToast
 import com.tejasnair.apollo.ui.components.dockPadding
 import com.tejasnair.apollo.ui.components.nowPlaying
 import com.tejasnair.apollo.ui.components.rememberPlayerSheetState
@@ -88,8 +89,18 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    // Set when an upload's notification is tapped, until the upload page has opened
+    private var opensUploads by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == UploadWorker.ACTION_OPEN_UPLOADS) opensUploads = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not when Android is bringing the app back, as it returns to the page it was on
+        if (savedInstanceState == null) opensUploads = intent.action == UploadWorker.ACTION_OPEN_UPLOADS
         // The app is always dark, so keep the system bar icons light in both phone themes
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -164,8 +175,6 @@ class MainActivity : ComponentActivity() {
                 playbackViewModel.forgetDismissedQueue()
             }
 
-            val uploadProgress by uploadViewModel.uploadProgress.collectAsState()
-
             val savedAppearance by settingsViewModel.appearance.collectAsState()
             val appearance = savedAppearance ?: return@setContent
             // A vinyl keeps its own title, cover and colours all the way through
@@ -199,6 +208,13 @@ class MainActivity : ComponentActivity() {
                     BottomTab.fromRoute(currentRoute)?.let { selectedTab = it }
                 }
 
+                LaunchedEffect(opensUploads) {
+                    if (!opensUploads) return@LaunchedEffect
+                    opensUploads = false
+                    closePlayer()
+                    navController.navigate("upload") { launchSingleTop = true }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -219,7 +235,7 @@ class MainActivity : ComponentActivity() {
                             predictivePopEnterTransition = { backEnter() },
                             predictivePopExitTransition = { backExit() }
                         ) {
-                            composable("home") { HomeScreen(libraryViewModel, navController) }
+                            composable("home") { HomeScreen(libraryViewModel, uploadViewModel, navController) }
                             composable("library") {
                                 CoverFlightPage {
                                     LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer)
@@ -323,9 +339,6 @@ class MainActivity : ComponentActivity() {
                     )
 
                     AlbumPeek(albumPeek)
-
-                    // The upload page shows its own progress
-                    UploadToast(progress = if (currentRoute == "upload") UploadProgress() else uploadProgress)
                 }
             }
         }

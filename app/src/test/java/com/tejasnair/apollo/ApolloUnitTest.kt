@@ -3,29 +3,12 @@ package com.tejasnair.apollo
 import com.tejasnair.apollo.data.local.files.parseTrackComponent
 import com.tejasnair.apollo.data.local.files.sanitizeFileName
 import com.tejasnair.apollo.data.model.Song
-import com.tejasnair.apollo.ui.viewmodel.UploadProgress
 import com.tejasnair.apollo.ui.viewmodel.sortAlbumSongs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ApolloUnitTest {
-
-    // --- UploadProgress Tests ---
-
-    @Test
-    fun uploadProgress_zeroTotal_returnsZeroPercent() {
-        val progress = UploadProgress(isUploading = false, completed = 0, total = 0)
-        assertEquals(0, progress.percent)
-    }
-
-    @Test
-    fun uploadProgress_partialAndFullCompletion_calculatesExpectedPercent() {
-        assertEquals(0, UploadProgress(isUploading = true, completed = 0, total = 4).percent)
-        assertEquals(50, UploadProgress(isUploading = true, completed = 2, total = 4).percent)
-        assertEquals(33, UploadProgress(isUploading = true, completed = 1, total = 3).percent)
-        assertEquals(100, UploadProgress(isUploading = false, completed = 4, total = 4).percent)
-    }
 
     // --- Metadata Parsing & Filename Sanitization Tests ---
 
