@@ -17,23 +17,6 @@ enum class ImportFailure(val message: String) {
     UNKNOWN("Something went wrong")
 }
 
-/** How many files of an upload ended in each way. */
-data class ImportCounts(val added: Int = 0, val duplicates: Int = 0, val failed: Int = 0) {
-
-    operator fun plus(result: ImportResult): ImportCounts = when (result) {
-        ImportResult.Added -> copy(added = added + 1)
-        ImportResult.Duplicate -> copy(duplicates = duplicates + 1)
-        is ImportResult.Failed -> copy(failed = failed + 1)
-    }
-
-    /** Such as "5 added · 1 duplicate · 1 failed", leaving out any that didn't happen. */
-    fun summary(): String = listOfNotNull(
-        "$added added".takeIf { added > 0 || duplicates + failed == 0 },
-        (if (duplicates == 1) "1 duplicate" else "$duplicates duplicates").takeIf { duplicates > 0 },
-        "$failed failed".takeIf { failed > 0 }
-    ).joinToString(" · ")
-}
-
 private val fileTypes = mapOf(
     "mp3" to "mp3",
     "flac" to "flac",

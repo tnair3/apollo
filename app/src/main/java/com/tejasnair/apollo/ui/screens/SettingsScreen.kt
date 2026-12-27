@@ -217,7 +217,7 @@ private fun AppearanceControls(appearance: Appearance, viewModel: SettingsViewMo
         selectedIndex = appColourChoices.indexOf(appearance.appColours),
         onSelected = { viewModel.setAppColours(appColourChoices[it]) },
         description = when (appearance.appColours) {
-            AppColours.DEFAULT -> "Pink accents"
+            AppColours.DEFAULT -> "Lilac accents"
             AppColours.WALLPAPER -> "Colours from your wallpaper"
             AppColours.REACTIVE -> "Follows the current song, grey when nothing plays"
         }

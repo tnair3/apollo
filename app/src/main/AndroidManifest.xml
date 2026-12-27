@@ -30,9 +30,9 @@
         </service>
 
         <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:name=".data.local.files.UploadService"
             android:foregroundServiceType="dataSync"
-            tools:node="merge" />
+            android:exported="false" />
 
         <activity
             android:name=".MainActivity"

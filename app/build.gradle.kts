@@ -77,7 +77,6 @@ dependencies {
     implementation(libs.media3.ffmpeg.decoder)
     implementation(libs.androidx.palette)
     implementation(libs.jaudiotagger)
-    implementation(libs.androidx.work.runtime.ktx)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

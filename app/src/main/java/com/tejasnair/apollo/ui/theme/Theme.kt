@@ -26,7 +26,7 @@ import com.tejasnair.apollo.data.model.Appearance
 import com.tejasnair.apollo.data.model.PlayerColours
 
 /** Favourites stay pink in every theme. */
-val FavouritePink = Color(DEFAULT_SEED)
+val FavouritePink = Color(0xFFF472B6)
 
 /** Wallpaper colours need Android 12. */
 val isWallpaperColourSupported: Boolean

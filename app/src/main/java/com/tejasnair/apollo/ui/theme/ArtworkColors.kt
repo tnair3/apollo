@@ -54,7 +54,7 @@ private object ArtworkColors {
     }
 }
 
-/** The seed colour for a cover. Songs without artwork use the default pink. */
+/** The seed colour for a cover. Songs without artwork use the default lilac. */
 @Composable
 internal fun rememberArtworkSeed(artPath: String?): Int {
     val seed by produceState(initialValue = ArtworkColors.lastKnownSeed(artPath), artPath) {

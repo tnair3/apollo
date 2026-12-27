@@ -2,8 +2,8 @@ package com.tejasnair.apollo.ui.theme
 
 import kotlin.math.sqrt
 
-/** Default pink and for favourites whatever the theme. */
-internal const val DEFAULT_SEED: Int = 0xFFF472B6.toInt()
+/** The default lilac. */
+internal const val DEFAULT_SEED: Int = 0xFFB57FDB.toInt()
 
 /** A seed with no colour in it, which gives a greyscale palette. */
 internal const val GREY_SEED: Int = 0xFF808080.toInt()
