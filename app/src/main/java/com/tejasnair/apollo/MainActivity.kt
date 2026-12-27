@@ -324,7 +324,8 @@ class MainActivity : ComponentActivity() {
 
                     AlbumPeek(albumPeek)
 
-                    UploadToast(progress = uploadProgress)
+                    // The upload page shows its own progress
+                    UploadToast(progress = if (currentRoute == "upload") UploadProgress() else uploadProgress)
                 }
             }
         }

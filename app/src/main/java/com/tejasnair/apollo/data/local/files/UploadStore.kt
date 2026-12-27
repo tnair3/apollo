@@ -1,8 +1,6 @@
 package com.tejasnair.apollo.data.local.files
 
 import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +21,9 @@ class UploadStore internal constructor(private val saved: File) {
     private val _batch = MutableStateFlow(UploadBatch())
     val batch: StateFlow<UploadBatch> = _batch.asStateFlow()
 
+    /** How much of the file being imported has been copied, from 0 to 1. */
+    val fileProgress = MutableStateFlow(0f)
+
     private val changing = Mutex()
     private var isLoaded = false
 
@@ -38,6 +39,22 @@ class UploadStore internal constructor(private val saved: File) {
         val next = (if (isNew) UploadBatch() else current).withFiles(files)
         if (isNew) rewrite(next) else append(next.files.drop(current.files.size).joinToString("") { it.toLine() })
         _batch.value = next
+    }
+
+    /** Takes a file out of the backlog. Once an upload has started, its files stay. */
+    suspend fun remove(uri: String) = change {
+        val current = _batch.value
+        if (current.isStarted) return@change
+        val next = current.copy(files = current.files.filter { it.uri != uri })
+        rewrite(next)
+        _batch.value = next
+    }
+
+    /** Empties the backlog, or the results of an upload that has finished. */
+    suspend fun clear() = change {
+        if (_batch.value.isUploading) return@change
+        rewrite(UploadBatch())
+        _batch.value = UploadBatch()
     }
 
     suspend fun start() = change {
@@ -56,6 +73,7 @@ class UploadStore internal constructor(private val saved: File) {
 
     suspend fun finish(index: Int, result: ImportResult) = change {
         append(resultLine(index, result))
+        fileProgress.value = 0f
         _batch.value = _batch.value.withResult(index, result)
     }
 
@@ -100,22 +118,4 @@ class UploadStore internal constructor(private val saved: File) {
             instance ?: UploadStore(File(context.applicationContext.filesDir, "upload.txt")).also { instance = it }
         }
     }
-}
-
-/** Looks up the name and size of a file that was picked. */
-internal fun describeFile(context: Context, uri: Uri): UploadFile {
-    var name = ""
-    var size = 0L
-    try {
-        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        context.contentResolver.query(uri, columns, null, null, null)?.use {
-            if (it.moveToFirst()) {
-                name = it.getString(0).orEmpty()
-                size = it.getLong(1)
-            }
-        }
-    } catch (e: Exception) {
-        Log.w("UploadStore", "Could not read a file's name", e)
-    }
-    return UploadFile(uri.toString(), name, size)
 }

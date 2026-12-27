@@ -14,8 +14,19 @@ data class UploadFile(
  */
 data class UploadBatch(val files: List<UploadFile> = emptyList(), val isStarted: Boolean = false) {
     val done: Int = files.count { it.result != null }
+    val size: Long get() = files.sumOf { it.size }
+
+    /** The files that weren't added, either because they failed or because they are duplicates. */
+    val notAdded: List<UploadFile> get() = files.filter { it.result != null && it.result != ImportResult.Added }
     val isUploading: Boolean get() = isStarted && done < files.size
     val isFinished: Boolean get() = isStarted && files.isNotEmpty() && done == files.size
+
+    /** How far through the upload is, with [fileProgress] of the current file. Only 100 once it has all finished. */
+    fun percent(fileProgress: Float): Int = when {
+        files.isEmpty() -> 0
+        done == files.size -> 100
+        else -> ((done + fileProgress.coerceIn(0f, 1f)) * 100 / files.size).toInt().coerceAtMost(99)
+    }
 
     fun counts(): ImportCounts =
         files.mapNotNull { it.result }.fold(ImportCounts()) { counts, result -> counts + result }

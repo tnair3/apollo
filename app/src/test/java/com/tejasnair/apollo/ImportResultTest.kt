@@ -6,6 +6,7 @@ import com.tejasnair.apollo.data.local.files.ImportResult
 import com.tejasnair.apollo.data.local.files.ScannedSong
 import com.tejasnair.apollo.data.local.files.audioExtension
 import com.tejasnair.apollo.data.local.files.findDuplicate
+import com.tejasnair.apollo.data.local.files.isSong
 import com.tejasnair.apollo.data.local.files.titleFromFileName
 import com.tejasnair.apollo.data.model.Song
 import org.junit.Assert.assertEquals
@@ -44,6 +45,14 @@ class ImportResultTest {
         assertEquals(null, audioExtension("Song.wma", "audio/x-ms-wma"))
         assertEquals(null, audioExtension("Cover.jpg", "image/jpeg"))
         assertEquals(null, audioExtension(null, null))
+        assertEquals(null, audioExtension("Mix.m3u", "audio/x-mpegurl"))
+    }
+
+    @Test
+    fun onlySongs_areTakenFromAFolder() {
+        assertEquals(true, isSong("Undertow.flac", "audio/flac"))
+        assertEquals(false, isSong("cover.jpg", "image/jpeg"))
+        assertEquals(false, isSong("._Undertow.flac", "audio/flac"))
     }
 
     @Test

@@ -68,9 +68,9 @@ class UploadWorker(
 
             // A file that has been started is always finished, so its song and its result can't disagree
             withContext(NonCancellable) {
-                val uri = next.value.uri.toUri()
-                store.finish(next.index, scanner.importFile(uri, next.value.name))
-                releasePermission(uri)
+                val result = scanner.importFile(next.value) { store.fileProgress.value = it }
+                store.finish(next.index, result)
+                releasePermission(next.value.uri.toUri())
             }
             next = store.next() ?: break
         }

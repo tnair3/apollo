@@ -1,11 +1,11 @@
 package com.tejasnair.apollo.data.local.files
 
 import android.content.Context
-import android.net.Uri
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
 import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import com.shabinder.jaudiotagger.audio.AudioFileIO
 import com.shabinder.jaudiotagger.tag.FieldKey
 import com.shabinder.jaudiotagger.tag.images.Artwork
@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 
 internal fun parseTrackComponent(raw: String): Int? =
     raw.substringBefore('/').trim().trimStart('0').toIntOrNull()
@@ -86,12 +88,18 @@ class MediaScanner(
 
     // Public Entry Point
 
-    /** Copies a file into the library. A song that is already there is left as it is. */
-    suspend fun importFile(fileUri: Uri, name: String): ImportResult = withContext(Dispatchers.IO) {
+    /**
+     * Copies a file into the library. A song that is already there is left as it is. [onProgress] is told
+     * how much has been copied, from 0 to 1.
+     */
+    suspend fun importFile(
+        file: UploadFile,
+        onProgress: (Float) -> Unit
+    ): ImportResult = withContext(Dispatchers.IO) {
         var tempFile: File? = null
         try {
-            val file = copyToInternalStorage(fileUri, name).also { tempFile = it }
-            addToLibrary(file, titleFromFileName(name))
+            val copy = copyToInternalStorage(file, onProgress).also { tempFile = it }
+            addToLibrary(copy, titleFromFileName(file.name))
         } catch (e: CancellationException) {
             tempFile?.delete()
             throw e
@@ -160,8 +168,9 @@ class MediaScanner(
 
     // File Copying
 
-    private fun copyToInternalStorage(fileUri: Uri, name: String): File {
-        val extension = audioExtension(name, context.contentResolver.getType(fileUri))
+    private fun copyToInternalStorage(file: UploadFile, onProgress: (Float) -> Unit): File {
+        val fileUri = file.uri.toUri()
+        val extension = audioExtension(file.name, context.contentResolver.getType(fileUri))
             ?: throw ImportException(ImportFailure.UNSUPPORTED)
         musicFolder.mkdirs()
         val destination = File(musicFolder, "$TEMP_PREFIX${System.currentTimeMillis()}.$extension")
@@ -169,7 +178,9 @@ class MediaScanner(
         try {
             val input = context.contentResolver.openInputStream(fileUri)
                 ?: throw ImportException(ImportFailure.NO_ACCESS)
-            input.use { FileOutputStream(destination).use { output -> it.copyTo(output) } }
+            input.use {
+                FileOutputStream(destination).use { output -> it.copyWithProgress(output, file.size, onProgress) }
+            }
         } catch (e: ImportException) {
             throw e
         } catch (e: Exception) {
@@ -186,6 +197,19 @@ class MediaScanner(
             )
         }
         return destination
+    }
+
+    private fun InputStream.copyWithProgress(output: OutputStream, size: Long, onProgress: (Float) -> Unit) {
+        val buffer = ByteArray(256 * 1024)
+        var copied = 0L
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            output.write(buffer, 0, count)
+            copied += count
+            // Not every file says how big it is
+            if (size > 0) onProgress((copied.toFloat() / size).coerceAtMost(1f))
+        }
     }
 
     // Metadata Extraction

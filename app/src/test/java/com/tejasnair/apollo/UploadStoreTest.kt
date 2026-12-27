@@ -99,4 +99,39 @@ class UploadStoreTest {
         assertEquals(listOf("One Two Three.mp3", ""), readBatch(batch.toLines()).files.map { it.name })
         assertEquals(UploadBatch(), readBatch(""))
     }
+
+    @Test
+    fun filesCanBeRemoved_untilTheUploadStarts() = runBlocking {
+        val store = reopen()
+        store.add(files("a", "b", "c"))
+        store.remove("content://b")
+        store.start()
+        store.remove("content://a")
+        assertEquals(files("a", "c"), store.batch.value.files)
+        assertEquals(store.batch.value, reopen().apply { load() }.batch.value)
+    }
+
+    @Test
+    fun clearing_putsAwayResultsButNotAnUploadThatIsGoing() = runBlocking {
+        val store = reopen()
+        store.add(files("a"))
+        store.start()
+        store.clear()
+        assertEquals(1, store.batch.value.files.size)
+        store.finish(0, ImportResult.Added)
+        store.clear()
+        assertEquals(UploadBatch(), reopen().apply { load() }.batch.value)
+    }
+
+    @Test
+    fun percent_onlyReaches100OnceEverythingIsDone() {
+        val batch = UploadBatch(files("a", "b", "c", "d"), isStarted = true)
+        assertEquals(0, UploadBatch().percent(0f))
+        assertEquals(12, batch.percent(0.5f))
+        val last = batch.withResult(0, ImportResult.Added).withResult(1, ImportResult.Added).withResult(2, ImportResult.Duplicate)
+        assertEquals(75, last.percent(0f))
+        assertEquals(99, last.percent(1f))
+        assertEquals(100, last.withResult(3, ImportResult.Added).percent(0f))
+        assertEquals(listOf("c.mp3"), last.notAdded.map { it.name })
+    }
 }

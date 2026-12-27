@@ -61,6 +61,8 @@ internal fun audioExtension(name: String?, mimeType: String?): String? {
         "aac" in type -> "aac"
         "opus" in type -> "opus"
         "ogg" in type || "vorbis" in type -> "ogg"
+        // Playlist files are called mpegurl
+        "url" in type -> null
         "mpeg" in type || "mp3" in type -> "mp3"
         else -> null
     }
