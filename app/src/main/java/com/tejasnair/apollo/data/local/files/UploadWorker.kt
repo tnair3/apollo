@@ -13,10 +13,11 @@ import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.local.database.MusicDatabase
 import com.tejasnair.apollo.data.repository.SongRepository
-import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
 
 class UploadWorker(
     private val context: Context,
@@ -27,6 +28,9 @@ class UploadWorker(
         const val KEY_URI = "upload_uri"
         const val KEY_INDEX = "upload_index"
         const val KEY_TOTAL = "upload_total"
+        private const val KEY_ADDED = "upload_added"
+        private const val KEY_DUPLICATES = "upload_duplicates"
+        private const val KEY_FAILED = "upload_failed"
         const val CHANNEL_ID = "upload_channel"
         const val NOTIFICATION_ID_PROGRESS = 201
         const val NOTIFICATION_ID_DONE = 202
@@ -39,57 +43,55 @@ class UploadWorker(
     override suspend fun doWork(): Result {
         val index = inputData.getInt(KEY_INDEX, 0)
         val total = inputData.getInt(KEY_TOTAL, 1)
-        val isLast = index == total - 1
 
-        val mark = TimeSource.Monotonic.markNow()
-
-        return try {
-            val uriString = inputData.getString(KEY_URI)
-                ?: return Result.success()
-
-            val uri = try {
-                uriString.toUri()
-            } catch (e: Exception) {
-                Log.e("UploadWorker", "Invalid URI: $uriString", e)
-                if (isLast) { cancelProgressNotification(); showDoneNotification(total) }
-                return Result.success()
-            }
-
-            setForeground(buildForegroundInfo(index, total))
-
-            val database = MusicDatabase.getDatabase(context)
-            val songRepository = SongRepository(database.songDao(), context)
-            val scanner = MediaScanner(context, songRepository)
-
-            val timeForeground = mark.elapsedNow()
-
-            scanner.scanAudioFile(uri)
-            val tScan = mark.elapsedNow() - timeForeground
-
-            releasePermission(uri)
-            val gcMark = TimeSource.Monotonic.markNow()
-            System.gc()
-            val timeGarbageCollection = gcMark.elapsedNow()
-
-            Log.d("ImportTiming", "worker[$index]: foreground=${timeForeground.inWholeMilliseconds}ms " +
-                    "scan=${tScan.inWholeMilliseconds}ms gc=${timeGarbageCollection.inWholeMilliseconds}ms " +
-                    "total=${mark.elapsedNow().inWholeMilliseconds}ms")
-
-            if (isLast) {
-                cancelProgressNotification()
-                showDoneNotification(total)
-            }
-
-            Result.success()
-
+        val result = try {
+            showProgress(index, total)
+            importFile()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("UploadWorker", "Worker failed at index $index", e)
-            if (isLast) {
-                cancelProgressNotification()
-                showDoneNotification(total)
-            }
-            Result.success()
+            ImportResult.Failed(ImportFailure.UNKNOWN)
         }
+
+        // Each file is its own job, and what one gives out is added to what the next is given
+        val counts = ImportCounts(
+            added = inputData.getInt(KEY_ADDED, 0),
+            duplicates = inputData.getInt(KEY_DUPLICATES, 0),
+            failed = inputData.getInt(KEY_FAILED, 0)
+        ) + result
+
+        if (index == total - 1) {
+            cancelProgressNotification()
+            showDoneNotification(counts)
+        }
+
+        // A file that wasn't added still counts as finished, or the ones after it would never start
+        return Result.success(
+            workDataOf(
+                KEY_ADDED to counts.added,
+                KEY_DUPLICATES to counts.duplicates,
+                KEY_FAILED to counts.failed
+            )
+        )
+    }
+
+    // Android can refuse this while the app is in the background. The file is still worth importing without it
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private suspend fun showProgress(index: Int, total: Int) {
+        try {
+            setForeground(buildForegroundInfo(index, total))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            Log.w("UploadWorker", "Could not show progress", e)
+        }
+    }
+
+    private suspend fun importFile(): ImportResult {
+        val uri = inputData.getString(KEY_URI)?.toUri() ?: return ImportResult.Failed(ImportFailure.NO_ACCESS)
+        val songRepository = SongRepository(MusicDatabase.getDatabase(context).songDao(), context)
+        return MediaScanner(context, songRepository).importFile(uri).also { releasePermission(uri) }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -116,12 +118,11 @@ class UploadWorker(
         notificationManager.cancel(NOTIFICATION_ID_PROGRESS)
     }
 
-    private fun showDoneNotification(total: Int) {
+    private fun showDoneNotification(counts: ImportCounts) {
         createChannel()
-        val text = if (total == 1) "1 song imported" else "$total songs imported"
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setContentTitle("Import complete")
-            .setContentText(text)
+            .setContentText(counts.summary())
             .setSmallIcon(R.drawable.nav_upload)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)

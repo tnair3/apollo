@@ -26,8 +26,8 @@ class SongRepository(
     suspend fun insert(song: Song) = songDao.insertSong(song)
     suspend fun updateSong(song: Song) = songDao.updateSong(song)
     suspend fun toggleFavourite(songId: String) = songDao.toggleFavourite(songId)
-    suspend fun findExistingSong(title: String, artist: String, album: String, albumArtist: String): Song? =
-        songDao.findExistingSong(title, artist, album, albumArtist)
+    suspend fun findSongsLike(song: Song): List<Song> =
+        songDao.findSongsLike(song.title, song.artists, song.album, song.albumArtists)
 
     // --- ALBUMS ---
 
