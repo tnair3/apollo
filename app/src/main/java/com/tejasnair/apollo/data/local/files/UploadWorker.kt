@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
+import androidx.core.os.bundleOf
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
@@ -35,6 +36,9 @@ class UploadWorker(
     companion object {
         /** What a notification asks for when it is tapped. */
         const val ACTION_OPEN_UPLOADS = "com.tejasnair.apollo.OPEN_UPLOADS"
+
+        /** Asks Android 17 for the simple icon, as it shows the app icon otherwise. Older versions ignore it. */
+        private const val PREFER_SMALL_ICON = "android.app.preferSmallIcon"
 
         private const val WORK_NAME = "upload"
         const val CHANNEL_ID = "upload_channel"
@@ -107,6 +111,7 @@ class UploadWorker(
             .setContentTitle("Uploading songs")
             .setContentText("$percent%  ·  $completed of $total")
             .setSmallIcon(R.drawable.notification)
+            .addExtras(bundleOf(PREFER_SMALL_ICON to true))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(total, completed, false)
@@ -130,6 +135,7 @@ class UploadWorker(
             .setContentTitle(if (counts.added > 0) "Upload complete" else "Nothing new added")
             .setContentText(counts.summary())
             .setSmallIcon(R.drawable.notification)
+            .addExtras(bundleOf(PREFER_SMALL_ICON to true))
             .setAutoCancel(true)
             .setContentIntent(openUploads())
             .setOnlyAlertOnce(true)
