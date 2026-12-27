@@ -11,13 +11,18 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.local.database.MusicDatabase
 import com.tejasnair.apollo.data.repository.SongRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class UploadWorker(
     private val context: Context,
@@ -25,15 +30,19 @@ class UploadWorker(
 ) : CoroutineWorker(context, params) {
 
     companion object {
-        const val KEY_URI = "upload_uri"
-        const val KEY_INDEX = "upload_index"
-        const val KEY_TOTAL = "upload_total"
-        private const val KEY_ADDED = "upload_added"
-        private const val KEY_DUPLICATES = "upload_duplicates"
-        private const val KEY_FAILED = "upload_failed"
+        private const val WORK_NAME = "upload"
         const val CHANNEL_ID = "upload_channel"
         const val NOTIFICATION_ID_PROGRESS = 201
         const val NOTIFICATION_ID_DONE = 202
+
+        /**
+         * Goes through the files that are waiting. [policy] is what to do if a worker is already running.
+         * Appending starts another after it, for files that were added just as it was finishing.
+         */
+        fun start(context: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) {
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(WORK_NAME, policy, OneTimeWorkRequestBuilder<UploadWorker>().build())
+        }
     }
 
     private val notificationManager =
@@ -41,57 +50,44 @@ class UploadWorker(
 
     @RequiresApi(Build.VERSION_CODES.Q)
     override suspend fun doWork(): Result {
-        val index = inputData.getInt(KEY_INDEX, 0)
-        val total = inputData.getInt(KEY_TOTAL, 1)
+        val store = UploadStore.get(context)
+        store.working.withLock { importAll(store) }
+        return Result.success()
+    }
 
-        val result = try {
-            showProgress(index, total)
-            importFile()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e("UploadWorker", "Worker failed at index $index", e)
-            ImportResult.Failed(ImportFailure.UNKNOWN)
+    /** Goes through the files until there are none left, starting from wherever the upload got to. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private suspend fun importAll(store: UploadStore) {
+        var next = store.next() ?: return
+        val scanner = MediaScanner(context, SongRepository(MusicDatabase.getDatabase(context).songDao(), context))
+        scanner.deleteLeftovers()
+
+        while (true) {
+            val batch = store.batch.value
+            showProgress(batch.done, batch.files.size)
+
+            // A file that has been started is always finished, so its song and its result can't disagree
+            withContext(NonCancellable) {
+                val uri = next.value.uri.toUri()
+                store.finish(next.index, scanner.importFile(uri, next.value.name))
+                releasePermission(uri)
+            }
+            next = store.next() ?: break
         }
-
-        // Each file is its own job, and what one gives out is added to what the next is given
-        val counts = ImportCounts(
-            added = inputData.getInt(KEY_ADDED, 0),
-            duplicates = inputData.getInt(KEY_DUPLICATES, 0),
-            failed = inputData.getInt(KEY_FAILED, 0)
-        ) + result
-
-        if (index == total - 1) {
-            cancelProgressNotification()
-            showDoneNotification(counts)
-        }
-
-        // A file that wasn't added still counts as finished, or the ones after it would never start
-        return Result.success(
-            workDataOf(
-                KEY_ADDED to counts.added,
-                KEY_DUPLICATES to counts.duplicates,
-                KEY_FAILED to counts.failed
-            )
-        )
+        cancelProgressNotification()
+        showDoneNotification(store.batch.value.counts())
     }
 
     // Android can refuse this while the app is in the background. The file is still worth importing without it
     @RequiresApi(Build.VERSION_CODES.Q)
-    private suspend fun showProgress(index: Int, total: Int) {
+    private suspend fun showProgress(completed: Int, total: Int) {
         try {
-            setForeground(buildForegroundInfo(index, total))
+            setForeground(buildForegroundInfo(completed, total))
         } catch (e: CancellationException) {
             throw e
         } catch (e: IllegalStateException) {
             Log.w("UploadWorker", "Could not show progress", e)
         }
-    }
-
-    private suspend fun importFile(): ImportResult {
-        val uri = inputData.getString(KEY_URI)?.toUri() ?: return ImportResult.Failed(ImportFailure.NO_ACCESS)
-        val songRepository = SongRepository(MusicDatabase.getDatabase(context).songDao(), context)
-        return MediaScanner(context, songRepository).importFile(uri).also { releasePermission(uri) }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)

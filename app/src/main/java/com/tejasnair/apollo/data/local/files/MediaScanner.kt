@@ -2,7 +2,6 @@ package com.tejasnair.apollo.data.local.files
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
@@ -65,6 +64,8 @@ internal fun findDuplicate(scanned: ScannedSong, matches: List<Song>): Song? =
     if (scanned.hasTitle) matches.firstOrNull()
     else matches.firstOrNull { it.duration == scanned.song.duration }
 
+private const val TEMP_PREFIX = "temp_"
+
 private class ImportException(val reason: ImportFailure, cause: Throwable? = null) : Exception(reason.message, cause)
 
 class MediaScanner(
@@ -72,13 +73,23 @@ class MediaScanner(
     private val songRepository: SongRepository
 ) {
 
+    private val musicFolder = File(context.filesDir, "music_library")
+
+    /** Clears up copies that were cut short when the app was closed. Only call this while nothing is importing. */
+    suspend fun deleteLeftovers() = withContext(Dispatchers.IO) {
+        val leftovers = musicFolder.listFiles { file -> file.name.startsWith(TEMP_PREFIX) }.orEmpty()
+        if (leftovers.isEmpty()) return@withContext
+        // A song keeps its temporary name if it couldn't be given a proper one
+        val inUse = songRepository.getFilePaths()
+        leftovers.filter { it.absolutePath !in inUse }.forEach { it.delete() }
+    }
+
     // Public Entry Point
 
     /** Copies a file into the library. A song that is already there is left as it is. */
-    suspend fun importFile(fileUri: Uri): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun importFile(fileUri: Uri, name: String): ImportResult = withContext(Dispatchers.IO) {
         var tempFile: File? = null
         try {
-            val name = displayName(fileUri)
             val file = copyToInternalStorage(fileUri, name).also { tempFile = it }
             addToLibrary(file, titleFromFileName(name))
         } catch (e: CancellationException) {
@@ -92,6 +103,11 @@ class MediaScanner(
             Log.e("MediaScanner", "Unexpected import error", e)
             tempFile?.delete()
             ImportResult.Failed(ImportFailure.UNKNOWN)
+        } catch (e: OutOfMemoryError) {
+            // From a huge cover, for example. Crashing here would crash again each time the upload carries on
+            Log.e("MediaScanner", "A file was too large to import", e)
+            tempFile?.delete()
+            ImportResult.Failed(ImportFailure.UNREADABLE)
         }
     }
 
@@ -144,19 +160,11 @@ class MediaScanner(
 
     // File Copying
 
-    private fun displayName(fileUri: Uri): String? = try {
-        context.contentResolver.query(fileUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
-    } catch (e: Exception) {
-        Log.w("MediaScanner", "Could not read a file's name", e)
-        null
-    }
-
-    private fun copyToInternalStorage(fileUri: Uri, name: String?): File {
+    private fun copyToInternalStorage(fileUri: Uri, name: String): File {
         val extension = audioExtension(name, context.contentResolver.getType(fileUri))
             ?: throw ImportException(ImportFailure.UNSUPPORTED)
-        val musicFolder = File(context.filesDir, "music_library").apply { mkdirs() }
-        val destination = File(musicFolder, "temp_${System.currentTimeMillis()}.$extension")
+        musicFolder.mkdirs()
+        val destination = File(musicFolder, "$TEMP_PREFIX${System.currentTimeMillis()}.$extension")
 
         try {
             val input = context.contentResolver.openInputStream(fileUri)

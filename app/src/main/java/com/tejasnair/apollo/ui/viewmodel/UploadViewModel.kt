@@ -1,23 +1,20 @@
 package com.tejasnair.apollo.ui.viewmodel
 
-import android.annotation.SuppressLint
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.Data
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkContinuation
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
+import androidx.work.ExistingWorkPolicy
+import com.tejasnair.apollo.data.local.files.UploadStore
 import com.tejasnair.apollo.data.local.files.UploadWorker
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.tejasnair.apollo.data.local.files.describeFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
-import android.util.Log
-import kotlin.time.TimeSource
+import kotlinx.coroutines.withContext
 
 data class UploadProgress(
     val isUploading: Boolean = false,
@@ -29,95 +26,27 @@ data class UploadProgress(
 
 class UploadViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val workManager = WorkManager.getInstance(application)
+    private val store = UploadStore.get(application)
 
-    private val _uploadProgress = MutableStateFlow(UploadProgress())
-    val uploadProgress: StateFlow<UploadProgress> = _uploadProgress.asStateFlow()
-
-    val isUploading: StateFlow<Boolean> get() = MutableStateFlow(_uploadProgress.value.isUploading)
-
-    private var sessionBatchTag: String? = null
+    val uploadProgress: StateFlow<UploadProgress> = store.batch
+        .map { UploadProgress(it.isUploading, completed = it.done, total = it.files.size) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UploadProgress())
 
     init {
-        workManager.pruneWork()
-
         viewModelScope.launch {
-            workManager.getWorkInfosByTagFlow("upload_worker").collect { infos ->
-                val anyActive = infos.any {
-                    it.state == WorkInfo.State.RUNNING ||
-                            it.state == WorkInfo.State.ENQUEUED ||
-                            it.state == WorkInfo.State.BLOCKED
-                }
-                if (anyActive && !_uploadProgress.value.isUploading) {
-                    _uploadProgress.value = _uploadProgress.value.copy(isUploading = true)
-                }
-            }
+            store.load()
+            // Android restarts an upload that was cut short by itself. This is in case it didn't
+            if (store.batch.value.isUploading) UploadWorker.start(getApplication(), ExistingWorkPolicy.KEEP)
         }
     }
 
-    @SuppressLint("EnqueueWork")
     fun startUpload(uris: List<Uri>) {
         if (uris.isEmpty()) return
-
-        val batchTag = "upload_batch_${UUID.randomUUID()}"
-        sessionBatchTag = batchTag
-        val total = uris.size
-
-        val requests = uris.mapIndexed { index, uri ->
-            OneTimeWorkRequestBuilder<UploadWorker>()
-                .setInputData(
-                    Data.Builder()
-                        .putString(UploadWorker.KEY_URI, uri.toString())
-                        .putInt(UploadWorker.KEY_INDEX, index)
-                        .putInt(UploadWorker.KEY_TOTAL, total)
-                        .build()
-                )
-                .addTag("upload_worker")
-                .addTag(batchTag)
-                .build()
-        }
-
-        _uploadProgress.value = UploadProgress(isUploading = true, completed = 0, total = total)
-
-        val chain: WorkContinuation = requests.drop(1).fold(
-            workManager.beginWith(requests.first())
-        ) { continuation, request ->
-            continuation.then(request)
-        }
-
-        val batchStart = TimeSource.Monotonic.markNow()
-        chain.enqueue()
-
         viewModelScope.launch {
-            var logged = false
-            workManager.getWorkInfosByTagFlow(batchTag).collect { infos ->
-                if (infos.isEmpty()) return@collect
-
-                val completed = infos.count { it.state == WorkInfo.State.SUCCEEDED }
-                val anyActive = infos.any {
-                    it.state == WorkInfo.State.RUNNING ||
-                            it.state == WorkInfo.State.ENQUEUED ||
-                            it.state == WorkInfo.State.BLOCKED
-                }
-
-                if (!logged && !anyActive && completed == total) {
-                    logged = true
-                    val e = batchStart.elapsedNow()
-                    Log.d("ImportTiming", "BATCH: $total files in ${e.inWholeSeconds}s " +
-                            "(${e.inWholeMilliseconds / total} ms/file)")
-                }
-
-                _uploadProgress.value = UploadProgress(
-                    isUploading = anyActive,
-                    completed = completed,
-                    total = total
-                )
-            }
+            val files = withContext(Dispatchers.IO) { uris.map { describeFile(getApplication(), it) } }
+            store.add(files)
+            store.start()
+            UploadWorker.start(getApplication())
         }
-    }
-
-    fun cancelUpload() {
-        sessionBatchTag?.let { workManager.cancelAllWorkByTag(it) }
-        _uploadProgress.value = UploadProgress()
     }
 }

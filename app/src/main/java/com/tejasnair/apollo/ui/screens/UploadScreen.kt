@@ -25,7 +25,7 @@ fun UploadScreen(
     val context = LocalContext.current
 
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
             uris.forEach { uri ->
@@ -90,7 +90,7 @@ fun UploadScreen(
                     )
                     Spacer(Modifier.height(24.dp))
                     Button(
-                        onClick = { launcher.launch("audio/*") },
+                        onClick = { launcher.launch(arrayOf("audio/*", "application/ogg")) },
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
