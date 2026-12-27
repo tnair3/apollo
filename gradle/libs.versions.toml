@@ -19,7 +19,6 @@ ossPlugin = "0.13.0"
 palette = "1.1.0"
 room = "2.8.5"
 ksp = "2.3.9"
-workRuntimeKtx = "2.12.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -29,7 +28,6 @@ androidx-media3-session = { module = "androidx.media3:media3-session", version.r
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3Exoplayer" }
 media3-ffmpeg-decoder = { module = "io.put:media3-ffmpeg-decoder", version.ref = "media3FfmpegDecoder" }
 androidx-palette = { module = "androidx.palette:palette", version.ref = "palette" }
-androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workRuntimeKtx" }
 jaudiotagger = { group = "com.github.Shabinder", name = "JAudioTagger-Android", version.ref = "jaudiotagger" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

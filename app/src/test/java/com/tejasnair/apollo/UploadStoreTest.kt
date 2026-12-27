@@ -65,7 +65,7 @@ class UploadStoreTest {
 
         val later = reopen().apply { load() }
         assertTrue(later.batch.value.isFinished)
-        assertEquals("1 duplicate", later.batch.value.counts().summary())
+        assertEquals(ImportResult.Duplicate, later.batch.value.files.single().result)
 
         later.add(files("a", "b"))
         assertEquals(files("a", "b"), later.batch.value.files)

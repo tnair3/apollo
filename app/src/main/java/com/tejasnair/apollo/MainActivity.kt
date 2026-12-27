@@ -45,7 +45,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import com.tejasnair.apollo.data.local.database.MusicDatabase
-import com.tejasnair.apollo.data.local.files.UploadWorker
+import com.tejasnair.apollo.data.local.files.UploadService
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.repository.PinRepository
 import com.tejasnair.apollo.data.repository.PlaylistRepository
@@ -94,13 +94,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == UploadWorker.ACTION_OPEN_UPLOADS) opensUploads = true
+        if (intent.action == UploadService.ACTION_OPEN_UPLOADS) opensUploads = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not when Android is bringing the app back, as it returns to the page it was on
-        if (savedInstanceState == null) opensUploads = intent.action == UploadWorker.ACTION_OPEN_UPLOADS
+        if (savedInstanceState == null) opensUploads = intent.action == UploadService.ACTION_OPEN_UPLOADS
         // The app is always dark, so keep the system bar icons light in both phone themes
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),

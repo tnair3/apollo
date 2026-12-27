@@ -1,8 +1,5 @@
 package com.tejasnair.apollo
 
-import com.tejasnair.apollo.data.local.files.ImportCounts
-import com.tejasnair.apollo.data.local.files.ImportFailure
-import com.tejasnair.apollo.data.local.files.ImportResult
 import com.tejasnair.apollo.data.local.files.ScannedSong
 import com.tejasnair.apollo.data.local.files.audioExtension
 import com.tejasnair.apollo.data.local.files.findDuplicate
@@ -74,16 +71,5 @@ class ImportResultTest {
         val matches = listOf(song("Track 1", 180_000), song("Track 1", 240_000))
         assertEquals(matches[1], findDuplicate(ScannedSong(song("Track 1", 240_000), hasTitle = false), matches))
         assertEquals(null, findDuplicate(ScannedSong(song("Track 1", 90_000), hasTitle = false), matches))
-    }
-
-    @Test
-    fun theSummary_onlyMentionsWhatHappened() {
-        val failed = ImportResult.Failed(ImportFailure.UNREADABLE)
-        assertEquals("1 added", (ImportCounts() + ImportResult.Added).summary())
-        assertEquals("1 duplicate", (ImportCounts() + ImportResult.Duplicate).summary())
-        assertEquals(
-            "5 added · 2 duplicates · 1 failed",
-            (ImportCounts(added = 5, duplicates = 1) + ImportResult.Duplicate + failed).summary()
-        )
     }
 }

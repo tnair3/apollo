@@ -31,9 +31,6 @@ data class UploadBatch(val files: List<UploadFile> = emptyList(), val isStarted:
         else -> ((done + fileProgress.coerceIn(0f, 1f)) * 100 / files.size).toInt().coerceAtMost(99)
     }
 
-    fun counts(): ImportCounts =
-        files.mapNotNull { it.result }.fold(ImportCounts()) { counts, result -> counts + result }
-
     /** Adds files that aren't already in the batch. */
     fun withFiles(added: List<UploadFile>): UploadBatch {
         val known = files.mapTo(HashSet()) { it.uri }

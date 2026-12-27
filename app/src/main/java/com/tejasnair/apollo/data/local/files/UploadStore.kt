@@ -14,7 +14,7 @@ import java.io.IOException
 
 /**
  * The current upload, kept in [saved] so that it carries on after the app is closed. The screens and the
- * worker share one of these.
+ * service share one of these.
  */
 class UploadStore internal constructor(private val saved: File) {
 
@@ -27,7 +27,7 @@ class UploadStore internal constructor(private val saved: File) {
     private val changing = Mutex()
     private var isLoaded = false
 
-    /** Held by the worker, so that two can never go through the files at once. */
+    /** Held by the service while it works, so that two can never go through the files at once. */
     val working = Mutex()
 
     suspend fun load() = change { }

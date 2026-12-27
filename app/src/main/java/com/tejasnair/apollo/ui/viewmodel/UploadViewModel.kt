@@ -4,12 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingWorkPolicy
 import com.tejasnair.apollo.data.local.files.ChosenFiles
 import com.tejasnair.apollo.data.local.files.UploadBatch
 import com.tejasnair.apollo.data.local.files.UploadFile
+import com.tejasnair.apollo.data.local.files.UploadService
 import com.tejasnair.apollo.data.local.files.UploadStore
-import com.tejasnair.apollo.data.local.files.UploadWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +35,8 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch {
             store.load()
-            // Android restarts an upload that was cut short by itself. This is in case it didn't
-            if (store.batch.value.isUploading) UploadWorker.start(getApplication(), ExistingWorkPolicy.KEEP)
+            // Carries on with an upload that was cut short
+            if (store.batch.value.isUploading) UploadService.start(getApplication())
         }
     }
 
@@ -70,8 +69,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
     fun startUpload() {
         viewModelScope.launch {
             store.start()
-            UploadWorker.hideResults(getApplication())
-            UploadWorker.start(getApplication())
+            UploadService.start(getApplication())
         }
     }
 
@@ -79,8 +77,9 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
     fun clear() {
         viewModelScope.launch {
             store.clear()
-            UploadWorker.hideResults(getApplication())
-            if (store.batch.value.files.isEmpty()) withContext(Dispatchers.IO) { chosenFiles.releaseAccess() }
+            if (store.batch.value.files.isNotEmpty()) return@launch
+            UploadService.hideResults(getApplication())
+            withContext(Dispatchers.IO) { chosenFiles.releaseAccess() }
         }
     }
 }
