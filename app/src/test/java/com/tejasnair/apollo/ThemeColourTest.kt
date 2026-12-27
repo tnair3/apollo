@@ -65,7 +65,7 @@ class ThemeColourTest {
     }
 
     @Test
-    fun defaultPalette_usesTheExactPink() {
+    fun defaultPalette_usesTheExactLilac() {
         assertEquals(DEFAULT_SEED, schemeTones(DEFAULT_SEED, black = false).primary)
     }
 
