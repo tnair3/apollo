@@ -1,22 +1,24 @@
 package com.tejasnair.apollo.data.local.files
 
 import android.content.Context
-import android.net.Uri
-import android.os.Handler
-import android.os.Looper
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.util.Log
-import android.widget.Toast
 import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import com.shabinder.jaudiotagger.audio.AudioFileIO
 import com.shabinder.jaudiotagger.tag.FieldKey
 import com.shabinder.jaudiotagger.tag.images.Artwork
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.repository.SongRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
-import kotlin.time.TimeSource
+import java.io.InputStream
+import java.io.OutputStream
 
 internal fun parseTrackComponent(raw: String): Int? =
     raw.substringBefore('/').trim().trimStart('0').toIntOrNull()
@@ -53,140 +55,182 @@ internal fun placeImportedFile(tempFile: File, desired: File, existingFile: File
     return if (tempFile.renameTo(destination)) destination else tempFile
 }
 
+/** What was read from a file. [hasTitle] is false if the title had to come from the file's name. */
+internal data class ScannedSong(val song: Song, val hasTitle: Boolean)
+
+/**
+ * The song in the library that this one is a copy of, out of [matches] with the same title, artist and
+ * album. File names like "Track 1" are shared by different songs, so those have to be as long too.
+ */
+internal fun findDuplicate(scanned: ScannedSong, matches: List<Song>): Song? =
+    if (scanned.hasTitle) matches.firstOrNull()
+    else matches.firstOrNull { it.duration == scanned.song.duration }
+
+private const val TEMP_PREFIX = "temp_"
+
+private class ImportException(val reason: ImportFailure, cause: Throwable? = null) : Exception(reason.message, cause)
+
 class MediaScanner(
     private val context: Context,
     private val songRepository: SongRepository
 ) {
 
+    private val musicFolder = File(context.filesDir, "music_library")
+
+    /** Clears up copies that were cut short when the app was closed. Only call this while nothing is importing. */
+    suspend fun deleteLeftovers() = withContext(Dispatchers.IO) {
+        val leftovers = musicFolder.listFiles { file -> file.name.startsWith(TEMP_PREFIX) }.orEmpty()
+        if (leftovers.isEmpty()) return@withContext
+        // A song keeps its temporary name if it couldn't be given a proper one
+        val inUse = songRepository.getFilePaths()
+        leftovers.filter { it.absolutePath !in inUse }.forEach { it.delete() }
+    }
+
     // Public Entry Point
 
-    suspend fun scanAudioFile(fileUri: Uri) {
-        val sb = StringBuilder()
-
-        withContext(Dispatchers.IO) {
-            try {
-                val tempFile = timed("copy", sb) { copyToInternalStorage(fileUri, "temp_${System.currentTimeMillis()}") }
-                    ?: run {
-                        showToast("Failed to import file — could not read input")
-                        return@withContext
-                    }
-
-                val song = try { timed("meta", sb) { extractMetadata(tempFile) } } catch (e: Exception) {
-                    Log.w("MediaScanner", "Metadata extraction failed", e)
-                    tempFile.delete()
-                    showToast("Failed to import file — could not read metadata")
-                    return@withContext
-                }
-
-                val extension = tempFile.extension
-                val formattedName = sanitizeFileName(
-                    album = song.album,
-                    title = song.title,
-                    artists = song.artists,
-                    discNumber = song.discNumber,
-                    trackNumber = song.trackNumber,
-                    extension = extension
-                )
-
-                // Look for a duplicate before moving anything, so the original file is never replaced
-                val existingSong = timed("dupCheck", sb) { songRepository.findExistingSong(
-                    song.title,
-                    song.artists,
-                    song.album,
-                    song.albumArtists
-                ) }
-
-                val destinationFile = placeImportedFile(
-                    tempFile = tempFile,
-                    desired = File(tempFile.parentFile, formattedName),
-                    existingFile = existingSong?.let { File(it.filePath) }
-                )
-
-                if (destinationFile == null) {
-                    song.songArtUri?.let { File(it).delete() }
-                    showToast("${song.title} is already in your library")
-                    return@withContext
-                }
-
-                if (existingSong != null) {
-                    // The song is listed but its audio file is missing, so this upload repairs it
-                    songRepository.updateSong(
-                        existingSong.copy(
-                            filePath = destinationFile.absolutePath,
-                            songArtUri = existingSong.songArtUri ?: song.songArtUri
-                        )
-                    )
-                    if (existingSong.songArtUri != null) song.songArtUri?.let { File(it).delete() }
-                    showToast("${song.title} has been restored")
-                    return@withContext
-                }
-
-                val updatedSong = song.copy(filePath = destinationFile.absolutePath)
-
-                timed("glow", sb) { updatedSong.songArtUri?.let(CoverGlow::create) }
-                timed("dbInsert", sb) { songRepository.insert(updatedSong) }
-                Log.d("MediaScanner", "Imported: ${updatedSong.title} — ${destinationFile.absolutePath}")
-                Log.d("ImportTiming", "${updatedSong.title}: $sb size=${destinationFile.length() / 1024}KB")
-
-            } catch (e: Exception) {
-                Log.e("MediaScanner", "Unexpected import error", e)
-                showToast("Failed to import file")
-            }
+    /**
+     * Copies a file into the library. A song that is already there is left as it is. [onProgress] is told
+     * how much has been copied, from 0 to 1.
+     */
+    suspend fun importFile(
+        file: UploadFile,
+        onProgress: (Float) -> Unit
+    ): ImportResult = withContext(Dispatchers.IO) {
+        var tempFile: File? = null
+        try {
+            val copy = copyToInternalStorage(file, onProgress).also { tempFile = it }
+            addToLibrary(copy, titleFromFileName(file.name))
+        } catch (e: CancellationException) {
+            tempFile?.delete()
+            throw e
+        } catch (e: ImportException) {
+            Log.w("MediaScanner", "Could not import a file: ${e.reason}", e)
+            tempFile?.delete()
+            ImportResult.Failed(e.reason)
+        } catch (e: Exception) {
+            Log.e("MediaScanner", "Unexpected import error", e)
+            tempFile?.delete()
+            ImportResult.Failed(ImportFailure.UNKNOWN)
+        } catch (e: OutOfMemoryError) {
+            // From a huge cover, for example. Crashing here would crash again each time the upload carries on
+            Log.e("MediaScanner", "A file was too large to import", e)
+            tempFile?.delete()
+            ImportResult.Failed(ImportFailure.UNREADABLE)
         }
+    }
+
+    private suspend fun addToLibrary(tempFile: File, fallbackTitle: String): ImportResult {
+        val scanned = try {
+            extractMetadata(tempFile, fallbackTitle)
+        } catch (e: Exception) {
+            throw ImportException(ImportFailure.UNREADABLE, e)
+        }
+        val song = scanned.song
+
+        val formattedName = sanitizeFileName(
+            album = song.album,
+            title = song.title,
+            artists = song.artists,
+            discNumber = song.discNumber,
+            trackNumber = song.trackNumber,
+            extension = tempFile.extension
+        )
+
+        // Look for a duplicate before moving anything, so the original file is never replaced
+        val existingSong = findDuplicate(scanned, songRepository.findSongsLike(song))
+        val destinationFile = placeImportedFile(
+            tempFile = tempFile,
+            desired = File(tempFile.parentFile, formattedName),
+            existingFile = existingSong?.let { File(it.filePath) }
+        )
+
+        if (destinationFile == null) {
+            song.songArtUri?.let { File(it).delete() }
+            return ImportResult.Duplicate
+        }
+
+        if (existingSong != null) {
+            // The song is listed but its audio file is missing, so this upload repairs it
+            songRepository.updateSong(
+                existingSong.copy(
+                    filePath = destinationFile.absolutePath,
+                    songArtUri = existingSong.songArtUri ?: song.songArtUri
+                )
+            )
+            if (existingSong.songArtUri != null) song.songArtUri?.let { File(it).delete() }
+            return ImportResult.Added
+        }
+
+        song.songArtUri?.let(CoverGlow::create)
+        songRepository.insert(song.copy(filePath = destinationFile.absolutePath))
+        return ImportResult.Added
     }
 
     // File Copying
 
-    private fun copyToInternalStorage(fileUri: Uri, fileName: String): File? {
-        val extension = resolveExtension(fileUri)
-        val musicFolder = File(context.filesDir, "music_library").apply { mkdirs() }
-        val destination = File(musicFolder, "$fileName.$extension")
+    private fun copyToInternalStorage(file: UploadFile, onProgress: (Float) -> Unit): File {
+        val fileUri = file.uri.toUri()
+        val extension = audioExtension(file.name, context.contentResolver.getType(fileUri))
+            ?: throw ImportException(ImportFailure.UNSUPPORTED)
+        musicFolder.mkdirs()
+        val destination = File(musicFolder, "$TEMP_PREFIX${System.currentTimeMillis()}.$extension")
 
-        return try {
-            context.contentResolver.openInputStream(fileUri)?.use { input ->
-                FileOutputStream(destination).use { output ->
-                    input.copyTo(output)
-                    output.flush()
-                    // output.fd.sync()
-                }
-            } ?: return null
-            destination
+        try {
+            val input = context.contentResolver.openInputStream(fileUri)
+                ?: throw ImportException(ImportFailure.NO_ACCESS)
+            input.use {
+                FileOutputStream(destination).use { output -> it.copyWithProgress(output, file.size, onProgress) }
+            }
+        } catch (e: ImportException) {
+            throw e
         } catch (e: Exception) {
-            Log.e("MediaScanner", "Failed to copy file", e)
             destination.delete()
-            null
+            val isFull = ((e.cause as? ErrnoException)?.errno == OsConstants.ENOSPC)
+            val isMissing = e is SecurityException || e is FileNotFoundException
+            throw ImportException(
+                when {
+                    isFull -> ImportFailure.NO_SPACE
+                    isMissing -> ImportFailure.NO_ACCESS
+                    else -> ImportFailure.UNREADABLE
+                },
+                e
+            )
         }
+        return destination
     }
 
-    private fun resolveExtension(fileUri: Uri): String {
-        val mime = context.contentResolver.getType(fileUri) ?: return "mp3"
-        return when {
-            mime.contains("flac") -> "flac"
-            mime.contains("wav")  -> "wav"
-            mime.contains("m4a") || mime.contains("mp4") || mime.contains("alac") -> "m4a"
-            else -> "mp3"
+    private fun InputStream.copyWithProgress(output: OutputStream, size: Long, onProgress: (Float) -> Unit) {
+        val buffer = ByteArray(256 * 1024)
+        var copied = 0L
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            output.write(buffer, 0, count)
+            copied += count
+            // Not every file says how big it is
+            if (size > 0) onProgress((copied.toFloat() / size).coerceAtMost(1f))
         }
     }
 
     // Metadata Extraction
 
-    private fun extractMetadata(file: File): Song {
+    private fun extractMetadata(file: File, fallbackTitle: String): ScannedSong {
         return try {
-            extractWithJAudioTagger(file)
+            extractWithJAudioTagger(file, fallbackTitle)
         } catch (e: Exception) {
             Log.w("MediaScanner", "JAudioTagger failed for ${file.name}, falling back", e)
-            extractWithRetriever(file)
+            extractWithRetriever(file, fallbackTitle)
         }
     }
 
-    private fun extractWithJAudioTagger(file: File): Song {
+    private fun extractWithJAudioTagger(file: File, fallbackTitle: String): ScannedSong {
         val audioFile = AudioFileIO.read(file)
         val tag = audioFile.tag
         val header = audioFile.audioHeader
 
         fun field(key: FieldKey) = tag?.getFirst(key)?.takeIf { it.isNotBlank() }
 
-        val title       = field(FieldKey.TITLE)       ?: file.nameWithoutExtension
+        val title       = field(FieldKey.TITLE)
         val artist      = field(FieldKey.ARTIST)      ?: "Unknown Artist"
         val album       = field(FieldKey.ALBUM)       ?: "Unknown Album"
         val albumArtist = field(FieldKey.ALBUM_ARTIST) ?: artist
@@ -199,9 +243,9 @@ class MediaScanner(
 
         Log.d("MediaScanner", "JAudioTagger — title=$title artist=$artist album=$album")
 
-        return Song(
+        val song = Song(
             filePath     = file.absolutePath,
-            title        = title,
+            title        = title ?: fallbackTitle,
             artists      = artist,
             album        = album,
             albumArtists = albumArtist,
@@ -211,14 +255,19 @@ class MediaScanner(
             year         = year,
             songArtUri   = savedArtPath
         )
+        return ScannedSong(song, hasTitle = title != null)
     }
 
-    private fun extractWithRetriever(file: File): Song {
+    private fun extractWithRetriever(file: File, fallbackTitle: String): ScannedSong {
         val retriever = android.media.MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.absolutePath)
 
             fun meta(key: Int) = retriever.extractMetadata(key)
+
+            if (meta(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == null) {
+                throw ImportException(ImportFailure.UNREADABLE)
+            }
 
             val artist = meta(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST)
                 ?: "Unknown Artist"
@@ -231,10 +280,10 @@ class MediaScanner(
                 }
             } catch (e: Exception) { null }
 
-            return Song(
+            val title = meta(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+            val song = Song(
                 filePath     = file.absolutePath,
-                title        = meta(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)
-                    ?: file.nameWithoutExtension,
+                title        = title ?: fallbackTitle,
                 artists      = artist,
                 album        = album,
                 albumArtists = meta(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST) ?: artist,
@@ -244,6 +293,7 @@ class MediaScanner(
                 year         = meta(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR),
                 songArtUri   = artPath
             )
+            return ScannedSong(song, hasTitle = title != null)
         } finally {
             retriever.release()
         }
@@ -292,18 +342,5 @@ class MediaScanner(
         val file = File(dir, "art_${uniqueKey.hashCode()}.jpg")
         FileOutputStream(file).use { it.write(bytes) }
         return file.absolutePath
-    }
-
-    // Helpers
-
-    private fun showToast(message: String) {
-        Handler(Looper.getMainLooper()).post {
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private inline fun <T> timed(label: String, sb: StringBuilder, block: () -> T): T {
-        val m = TimeSource.Monotonic.markNow()
-        return block().also { sb.append("$label=${m.elapsedNow().inWholeMilliseconds}ms ") }
     }
 }

@@ -38,8 +38,8 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE isFavourite = 1 ORDER BY title ASC")
     fun getFavouriteSongs(): Flow<List<Song>>
 
-    @Query("SELECT * FROM songs WHERE title = :title AND artists = :artist AND album = :album AND albumArtists = :albumArtist LIMIT 1")
-    suspend fun findExistingSong(title: String, artist: String, album: String, albumArtist: String): Song?
+    @Query("SELECT * FROM songs WHERE title = :title AND artists = :artist AND album = :album AND albumArtists = :albumArtist")
+    suspend fun findSongsLike(title: String, artist: String, album: String, albumArtist: String): List<Song>
 
     @Query("SELECT * FROM songs WHERE album = :albumName AND albumArtists = :albumArtist ORDER BY trackNumber ASC")
     fun getSongsByAlbum(albumName: String, albumArtist: String): Flow<List<Song>>
