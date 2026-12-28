@@ -97,7 +97,7 @@ fun PageHeader(
     }
 }
 
-/** A round button for the top of a page. */
+/** A round button for the top of a page. [iconModifier] can move the icon inside it. */
 @Composable
 fun HeaderButton(
     iconRes: Int,
@@ -105,7 +105,26 @@ fun HeaderButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onBackground,
-    background: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+    background: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+    iconModifier: Modifier = Modifier
+) {
+    HeaderButton(onClick, modifier, background) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = iconModifier.size(20.dp)
+        )
+    }
+}
+
+/** The same button with its own [icon], which should be 20dp. */
+@Composable
+internal fun HeaderButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    background: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+    icon: @Composable () -> Unit
 ) {
     Box(
         modifier = modifier
@@ -115,12 +134,5 @@ fun HeaderButton(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(20.dp)
-        )
-    }
+    ) { icon() }
 }

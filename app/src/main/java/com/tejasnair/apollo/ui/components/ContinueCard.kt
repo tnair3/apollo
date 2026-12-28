@@ -142,8 +142,8 @@ private fun CardContent(
                         if (isLoaded) playbackViewModel.togglePlayPause() else continuePlaying()
                     }
             ) {
-                Icon(
-                    painter = painterResource(if (isPlaying) R.drawable.song_pause else R.drawable.song_play),
+                PlayPauseIcon(
+                    isPlaying = isPlaying,
                     contentDescription = if (isPlaying) "Pause" else "Continue ${item.name ?: song.title}",
                     tint = colours.onPrimary,
                     modifier = Modifier.size(24.dp)

@@ -23,13 +23,16 @@ import androidx.navigation.NavController
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.VinylSummary
 import com.tejasnair.apollo.ui.components.ActionPill
+import com.tejasnair.apollo.ui.components.CloseIcon
 import com.tejasnair.apollo.ui.components.EmptyLibrary
 import com.tejasnair.apollo.ui.components.FilterRow
 import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.LibraryBar
 import com.tejasnair.apollo.ui.components.LibrarySearchField
+import com.tejasnair.apollo.ui.components.MorphIcon
 import com.tejasnair.apollo.ui.components.NewPlaylistDialog
 import com.tejasnair.apollo.ui.components.PageHeader
+import com.tejasnair.apollo.ui.components.SearchIcon
 import com.tejasnair.apollo.ui.components.SortOption
 import com.tejasnair.apollo.ui.components.SortPill
 import com.tejasnair.apollo.ui.components.StatusBarFade
@@ -221,13 +224,18 @@ fun LibraryScreen(
                     actions = {
                         if (!isEmpty) {
                             HeaderButton(
-                                iconRes = if (showSearch) R.drawable.close else R.drawable.search,
-                                contentDescription = if (showSearch) "Close search" else "Search library",
                                 onClick = {
                                     showSearch = !showSearch
                                     libraryViewModel.librarySearch = ""
                                 }
-                            )
+                            ) {
+                                MorphIcon(
+                                    icon = if (showSearch) CloseIcon else SearchIcon,
+                                    contentDescription = if (showSearch) "Close search" else "Search library",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 )

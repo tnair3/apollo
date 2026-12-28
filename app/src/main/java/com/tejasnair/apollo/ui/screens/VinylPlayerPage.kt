@@ -52,6 +52,7 @@ import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.SideSummary
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.model.VinylSummary
+import com.tejasnair.apollo.ui.components.PlayPauseIcon
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
@@ -353,7 +354,8 @@ private fun SideButtons(
                 modifier = Modifier.weight(1f)
             )
             SideButton(
-                iconRes = if (isPlaying) R.drawable.song_pause else R.drawable.song_play,
+                iconRes = null,
+                icon = { PlayPauseIcon(isPlaying, null, if (isNextUp) colours.onSecondaryContainer else colours.onPrimary, it) },
                 label = when {
                     isPlaying -> "Lift the needle"
                     hasFinished -> "Play $sideName again"
@@ -413,10 +415,10 @@ private fun SideButtons(
     }
 }
 
-/** [label] is what screen readers say. [text] is a small line and a larger one, or null for only the icon. */
+/** [label] is what screen readers say. [text] is a small line and a larger one, or null for only the icon. [icon] replaces [iconRes]. */
 @Composable
 private fun SideButton(
-    iconRes: Int,
+    iconRes: Int?,
     label: String,
     shape: Shape,
     colour: Color,
@@ -426,7 +428,8 @@ private fun SideButton(
     modifier: Modifier,
     text: Pair<String, String>? = null,
     isMirrored: Boolean = false,
-    iconSize: Int = 23
+    iconSize: Int = 23,
+    icon: (@Composable (Modifier) -> Unit)? = null
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -438,7 +441,8 @@ private fun SideButton(
             .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp)
     ) {
-        Icon(
+        if (icon != null) icon(Modifier.size(iconSize.dp).semantics { contentDescription = label })
+        if (iconRes != null) Icon(
             painter = painterResource(iconRes),
             contentDescription = if (text == null) label else null,
             tint = contentColour,

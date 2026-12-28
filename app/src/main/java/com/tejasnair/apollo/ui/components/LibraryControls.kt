@@ -96,7 +96,7 @@ fun SortPill(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val direction = if (sort.ascending) "Ascending" else "Descending"
-    val directionIcon = if (sort.ascending) R.drawable.sort_modeasc else R.drawable.sort_modedesc
+    val directionIcon = if (sort.ascending) AscendingIcon else DescendingIcon
 
     Box {
         OutlinedButton(
@@ -112,7 +112,7 @@ fun SortPill(
                 .heightIn(min = 44.dp)
                 .semantics { contentDescription = "Sort by ${sort.option.label}, $direction" }
         ) {
-            Icon(painterResource(directionIcon), null, Modifier.size(17.dp))
+            MorphIcon(directionIcon, null, MaterialTheme.colorScheme.onBackground, Modifier.size(17.dp))
             Spacer(Modifier.width(8.dp))
             Text(sort.option.shortLabel, style = MaterialTheme.typography.labelMedium)
         }
@@ -125,11 +125,12 @@ fun SortPill(
             modifier = Modifier.width(210.dp)
         ) {
             StyledDropdownItem(
-                icon = directionIcon,
                 label = direction,
                 tint = MaterialTheme.colorScheme.primary,
                 onClick = { onSort(sort.copy(ascending = !sort.ascending)) }
-            )
+            ) {
+                MorphIcon(directionIcon, null, MaterialTheme.colorScheme.primary, Modifier.size(16.dp))
+            }
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 color = MaterialTheme.colorScheme.outlineVariant

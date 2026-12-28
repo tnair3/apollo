@@ -1,6 +1,7 @@
 package com.tejasnair.apollo.ui.components
 
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,11 +23,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.PinType
 import com.tejasnair.apollo.data.model.Song
-import com.tejasnair.apollo.ui.theme.FavouritePink
 import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.theme.glowAndDots
 import com.tejasnair.apollo.ui.theme.rememberArtworkSeed
@@ -86,6 +87,7 @@ fun SongSheet(
 
     val isPinned by remember(song.songId) { libraryViewModel.isPinned(PinType.SONG, song.songId) }
         .collectAsState(initial = false)
+    val pin = rememberPinMotion(isPinned)
 
     SongTheme(seed = rememberArtworkSeed(song.songArtUri)) {
         ModalBottomSheet(
@@ -153,6 +155,7 @@ fun SongSheet(
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
+                            .zIndex(1f) // The heart's specks fall in front of the buttons below
                             .padding(top = 20.dp)
                             .fillMaxWidth()
                             .height(60.dp)
@@ -185,18 +188,25 @@ fun SongSheet(
                             )
                         }
 
-                        IconTile(
-                            iconRes = if (song.isFavourite) R.drawable.song_favourite_true else R.drawable.song_favourite,
-                            contentDescription = if (song.isFavourite) "Remove from favourites" else "Add to favourites",
-                            tint = if (song.isFavourite) FavouritePink else MaterialTheme.colorScheme.onSurface,
-                            onClick = { libraryViewModel.toggleFavourite(song.songId) }
+                        FavouriteButton(
+                            isFavourite = song.isFavourite,
+                            onToggle = { libraryViewModel.toggleFavourite(song.songId) },
+                            corner = 22.dp,
+                            iconSize = 24.dp,
+                            modifier = Modifier
+                                .width(72.dp)
+                                .fillMaxHeight()
                         )
                         IconTile(
-                            iconRes = if (isPinned) R.drawable.pin_filled else R.drawable.pin,
+                            iconRes = if (pin.isFilled) R.drawable.pin_filled else R.drawable.pin,
                             contentDescription = if (isPinned) "Unpin from home" else "Pin to home",
-                            tint = if (isPinned) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                            background = if (isPinned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            onClick = { libraryViewModel.togglePin(PinType.SONG, song.songId) }
+                            tint = if (pin.isFilled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            background = if (pin.isFilled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onClick = {
+                                pin.onTap()
+                                libraryViewModel.togglePin(PinType.SONG, song.songId)
+                            },
+                            iconModifier = pin.icon
                         )
                     }
 
@@ -309,22 +319,24 @@ private fun IconTile(
     contentDescription: String,
     tint: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
-    background: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHigh
+    background: androidx.compose.ui.graphics.Color,
+    iconModifier: Modifier
 ) {
+    val shownBackground by animateColorAsState(background, label = "tileBackground")
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .width(72.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(22.dp))
-            .background(background)
+            .background(shownBackground)
             .clickable(role = Role.Button, onClick = onClick)
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(24.dp)
+            modifier = iconModifier.size(24.dp)
         )
     }
 }

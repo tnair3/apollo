@@ -463,14 +463,9 @@ internal fun MiniPlayer(
                     .background(MaterialTheme.colorScheme.primary)
                     .clickable(role = Role.Button, onClick = playbackViewModel::togglePlayPause)
             ) {
-                Icon(
-                    painter = painterResource(
-                        when {
-                            isPlaying -> R.drawable.song_pause
-                            hasFinished -> R.drawable.song_restart
-                            else -> R.drawable.song_play
-                        }
-                    ),
+                PlayPauseIcon(
+                    isPlaying = isPlaying,
+                    hasFinished = hasFinished,
                     contentDescription = when {
                         isPlaying -> "Pause"
                         hasFinished -> "Play again"

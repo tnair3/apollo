@@ -24,6 +24,24 @@ fun StyledDropdownItem(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit
 ) {
+    StyledDropdownItem(label, tint, onClick) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+/** The same item with its own [icon], which should be 16dp. */
+@Composable
+internal fun StyledDropdownItem(
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
+) {
     DropdownMenuItem(
         text = {
             Text(
@@ -38,14 +56,7 @@ fun StyledDropdownItem(
                     .size(32.dp)
                     .background(tint.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(icon),
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            ) { icon() }
         },
         onClick = onClick,
         modifier = Modifier.padding(horizontal = 4.dp),

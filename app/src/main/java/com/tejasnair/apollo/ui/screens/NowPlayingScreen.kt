@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -87,6 +88,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -94,13 +96,18 @@ import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
+import com.tejasnair.apollo.ui.components.FavouriteButton
+import com.tejasnair.apollo.ui.components.LoopAllIcon
+import com.tejasnair.apollo.ui.components.LoopOffIcon
+import com.tejasnair.apollo.ui.components.LoopOneIcon
+import com.tejasnair.apollo.ui.components.MorphIcon
+import com.tejasnair.apollo.ui.components.PlayPauseIcon
 import com.tejasnair.apollo.ui.components.PlayerStatus
 import com.tejasnair.apollo.ui.components.SkipIndicator
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.WavySlider
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
-import com.tejasnair.apollo.ui.theme.FavouritePink
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.Dispatchers
@@ -583,7 +590,8 @@ private fun ColumnScope.Artwork(
 private fun SongInfo(song: Song?, onToggleFavourite: () -> Unit, modifier: Modifier = Modifier) {
     val isFavourite = song?.isFavourite == true
 
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
+    // In front of the seek bar, for the heart's specks to fall over it
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.zIndex(1f).fillMaxWidth()) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song?.title.orEmpty(),
@@ -602,22 +610,16 @@ private fun SongInfo(song: Song?, onToggleFavourite: () -> Unit, modifier: Modif
             )
         }
 
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .size(50.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(role = Role.Button, onClick = onToggleFavourite)
-        ) {
-            Icon(
-                painter = painterResource(
-                    if (isFavourite) R.drawable.song_favourite_true else R.drawable.song_favourite
-                ),
-                contentDescription = if (isFavourite) "Remove from favourites" else "Add to favourites",
-                tint = if (isFavourite) FavouritePink else MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(23.dp)
+        // A new heart for each song, so one song's animation never carries on into the next
+        key(song?.songId) {
+            FavouriteButton(
+                isFavourite = isFavourite,
+                onToggle = onToggleFavourite,
+                corner = 18.dp,
+                iconSize = 23.dp,
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .size(50.dp)
             )
         }
     }
@@ -683,23 +685,23 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
             modifier = Modifier.weight(1f)
         )
         PlayerButton(
-            iconRes = when {
-                isPlaying -> R.drawable.song_pause
-                hasFinished -> R.drawable.song_restart
-                else -> R.drawable.song_play
-            },
-            contentDescription = when {
-                isPlaying -> "Pause"
-                hasFinished -> "Play again"
-                else -> "Play"
-            },
             onClick = playbackViewModel::togglePlayPause,
             shape = RoundedCornerShape(playCorner),
             colour = MaterialTheme.colorScheme.primary,
-            contentColour = MaterialTheme.colorScheme.onPrimary,
-            iconSize = 32,
             modifier = Modifier.weight(1.35f)
-        )
+        ) {
+            PlayPauseIcon(
+                isPlaying = isPlaying,
+                hasFinished = hasFinished,
+                contentDescription = when {
+                    isPlaying -> "Pause"
+                    hasFinished -> "Play again"
+                    else -> "Play"
+                },
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(32.dp)
+            )
+        }
         PlayerButton(
             iconRes = R.drawable.song_next,
             contentDescription = "Next song",
@@ -732,22 +734,14 @@ private fun ToggleButtons(
             .height(58.dp)
     ) {
         ToggleButton(
-            iconRes = R.drawable.song_shuffle,
-            contentDescription = "Shuffle",
             state = if (isShuffleOn) "On" else "Off",
             isOn = isShuffleOn,
             onClick = playbackViewModel::toggleShuffle,
             enabled = playbackViewModel.canSkip,
             shape = RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner),
             modifier = Modifier.weight(1f)
-        )
+        ) { tint, size -> Icon(painterResource(R.drawable.song_shuffle), "Shuffle", size, tint) }
         ToggleButton(
-            iconRes = when (repeatMode) {
-                Player.REPEAT_MODE_ALL -> R.drawable.song_repeat_all
-                Player.REPEAT_MODE_ONE -> R.drawable.song_repeat_one
-                else -> R.drawable.song_repeat_off
-            },
-            contentDescription = "Loop",
             state = when (repeatMode) {
                 Player.REPEAT_MODE_ALL -> "All songs"
                 Player.REPEAT_MODE_ONE -> "This song"
@@ -758,29 +752,37 @@ private fun ToggleButtons(
             enabled = playbackViewModel.canSkip,
             shape = RoundedCornerShape(inner),
             modifier = Modifier.weight(1f)
-        )
+        ) { tint, size ->
+            MorphIcon(
+                icon = when (repeatMode) {
+                    Player.REPEAT_MODE_ALL -> LoopAllIcon
+                    Player.REPEAT_MODE_ONE -> LoopOneIcon
+                    else -> LoopOffIcon
+                },
+                contentDescription = "Loop",
+                tint = tint,
+                modifier = size
+            )
+        }
         ToggleButton(
-            iconRes = R.drawable.song_queue,
-            contentDescription = "Queue",
             state = null,
             isOn = false,
             onClick = onOpenQueue,
             shape = RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer),
             modifier = Modifier.weight(1f)
-        )
+        ) { tint, size -> Icon(painterResource(R.drawable.song_queue), "Queue", size, tint) }
     }
 }
 
 @Composable
 private fun ToggleButton(
-    iconRes: Int,
-    contentDescription: String,
     state: String?,
     isOn: Boolean,
     onClick: () -> Unit,
     shape: Shape,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    icon: @Composable (tint: Color, size: Modifier) -> Unit
 ) {
     val colour by animateColorAsState(
         if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -792,16 +794,12 @@ private fun ToggleButton(
     )
 
     PlayerButton(
-        iconRes = iconRes,
-        contentDescription = contentDescription,
         onClick = onClick,
         shape = shape,
         colour = colour,
-        contentColour = contentColour,
-        iconSize = 23,
         enabled = enabled,
         modifier = modifier.semantics { if (state != null) stateDescription = state }
-    )
+    ) { icon(contentColour.copy(alpha = if (enabled) 1f else 0.35f), Modifier.size(23.dp)) }
 }
 
 @Composable
@@ -816,14 +814,7 @@ private fun PlayerButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxHeight()
-            .clip(shape)
-            .background(colour)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    ) {
+    PlayerButton(onClick, shape, colour, modifier, enabled) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
@@ -831,4 +822,23 @@ private fun PlayerButton(
             modifier = Modifier.size(iconSize.dp)
         )
     }
+}
+
+@Composable
+private fun PlayerButton(
+    onClick: () -> Unit,
+    shape: Shape,
+    colour: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: @Composable () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(shape)
+            .background(colour)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    ) { icon() }
 }
