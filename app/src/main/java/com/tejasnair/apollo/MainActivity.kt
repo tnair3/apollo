@@ -65,9 +65,11 @@ import com.tejasnair.apollo.ui.components.GrowingPage
 import com.tejasnair.apollo.ui.components.LocalAlbumPeek
 import com.tejasnair.apollo.ui.components.LocalDockPadding
 import com.tejasnair.apollo.ui.components.LocalPageGrowth
+import com.tejasnair.apollo.ui.components.LocalQueueLanding
 import com.tejasnair.apollo.ui.components.NowPlaying
 import com.tejasnair.apollo.ui.components.PageGrowth
 import com.tejasnair.apollo.ui.components.PlayerPosition
+import com.tejasnair.apollo.ui.components.QueueLanding
 import com.tejasnair.apollo.ui.components.dockPadding
 import com.tejasnair.apollo.ui.components.nowPlaying
 import com.tejasnair.apollo.ui.components.rememberPlayerSheetState
@@ -217,6 +219,7 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val albumPeek = remember { AlbumPeekState() }
                 val pageGrowth = remember { PageGrowth() }
+                val queueLanding = remember { QueueLanding() }
                 // Sent when a tab is tapped while its first page is already open, to scroll it to the top
                 val tabRetaps = remember { MutableSharedFlow<BottomTab>(extraBufferCapacity = 1) }
                 val currentEntry by navController.currentBackStackEntryAsState()
@@ -247,7 +250,8 @@ class MainActivity : ComponentActivity() {
                     CoverFlights(
                         LocalDockPadding provides dockPadding(sheetState, hasSong),
                         LocalAlbumPeek provides albumPeek,
-                        LocalPageGrowth provides pageGrowth
+                        LocalPageGrowth provides pageGrowth,
+                        LocalQueueLanding provides queueLanding
                     ) {
                         NavHost(
                             navController = navController,
@@ -363,7 +367,8 @@ class MainActivity : ComponentActivity() {
                             showUndo = canUndo,
                             onUndo = playbackViewModel::undoDismiss,
                             onCloseUndo = playbackViewModel::forgetDismissedQueue,
-                            playbackViewModel = playbackViewModel
+                            playbackViewModel = playbackViewModel,
+                            queueLanding = queueLanding
                         )
                     }
 

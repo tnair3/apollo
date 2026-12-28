@@ -115,8 +115,11 @@ fun FavouritesScreen(
         }
     }
 
-    // Closes by itself if the song stops being a favourite
-    songs.find { it.songId == selectedSongId }?.let { song ->
+    // Closes by itself if the song stops being a favourite, which takes it out of the list
+    val selectedSong = songs.find { it.songId == selectedSongId }
+    var lastSelected by remember { mutableStateOf<Song?>(null) }
+    LaunchedEffect(selectedSong) { if (selectedSong != null) lastSelected = selectedSong.copy(isFavourite = false) }
+    (selectedSong ?: lastSelected?.takeIf { it.songId == selectedSongId })?.let { song ->
         SongSheet(
             song = song,
             playlist = songs,
@@ -126,7 +129,8 @@ fun FavouritesScreen(
             onDelete = { libraryViewModel.deleteSong(it) },
             onDismiss = { selectedSongId = null },
             onOpenPlayer = onOpenPlayer,
-            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
+            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) },
+            isOpen = selectedSong != null
         )
     }
 }

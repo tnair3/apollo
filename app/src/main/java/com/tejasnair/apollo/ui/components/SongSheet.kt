@@ -16,7 +16,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,10 +36,12 @@ import com.tejasnair.apollo.ui.theme.rememberArtworkSeed
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.apollo.ui.viewmodel.QueueSource
+import kotlinx.coroutines.launch
 
 /**
  * Actions for one song. Play queues the whole of [playlist] from this song, and [source] says
- * where that list came from. Leave out [onGoToAlbum] on the album's own page.
+ * where that list came from. Leave out [onGoToAlbum] on the album's own page. It closes by itself if
+ * [isOpen] changes to false, and [onDismiss] is called once it is out of sight.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,12 +54,53 @@ fun SongSheet(
     onDelete: (Song) -> Unit,
     onDismiss: () -> Unit,
     onOpenPlayer: () -> Unit,
-    onGoToAlbum: (() -> Unit)? = null
+    onGoToAlbum: (() -> Unit)? = null,
+    isOpen: Boolean = true
 ) {
     val playlists by libraryViewModel.playlistSummaries.collectAsState()
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
+    val flight = rememberQueueFlight()
+    var isClosing by remember { mutableStateOf(false) }
+
+    /** Slides the sheet away. [afterwards] is for what would take the sheet with it, such as deleting the song. */
+    fun close(afterwards: () -> Unit = {}, closing: suspend () -> Unit = { sheetState.hide() }) {
+        if (isClosing) return
+        isClosing = true
+        scope.launch {
+            try {
+                closing()
+            } finally {
+                // Even if the page closes before the sheet has
+                afterwards()
+                onDismiss()
+            }
+        }
+    }
+
+    /** For buttons that close the sheet, which shouldn't work again on its way out. */
+    fun closeAfter(action: () -> Unit) {
+        if (isClosing) return
+        action()
+        close()
+    }
+
+    fun queue(message: String, add: () -> Unit) {
+        if (isClosing) return
+        // A vinyl side that has finished makes way for a new queue
+        val isNewQueue = playbackViewModel.currentSongId == null || playbackViewModel.playingSide != null
+        add()
+        close { flight.fly(isNewQueue, message) { sheetState.hide() } }
+    }
+
+    LaunchedEffect(isOpen) { if (!isOpen) close() }
 
     if (showDeleteDialog) {
         DeleteConfirmationDialog(
@@ -63,8 +108,7 @@ fun SongSheet(
             secondaryText = "This deletes \"${song.title}\" from the app, along with its audio, and can't be undone.",
             onConfirm = {
                 showDeleteDialog = false
-                onDelete(song)
-                onDismiss()
+                close(afterwards = { onDelete(song) })
             },
             onDismiss = { showDeleteDialog = false }
         )
@@ -74,12 +118,12 @@ fun SongSheet(
         PlaylistPicker(
             playlists = playlists,
             onPick = { playlistId ->
-                libraryViewModel.addSongToPlaylist(song.songId, playlistId)
-                onDismiss()
+                showPlaylistPicker = false
+                closeAfter { libraryViewModel.addSongToPlaylist(song.songId, playlistId) }
             },
             onCreate = { name, cover ->
-                libraryViewModel.createPlaylist(name, cover, songIds = listOf(song.songId))
-                onDismiss()
+                showPlaylistPicker = false
+                closeAfter { libraryViewModel.createPlaylist(name, cover, songIds = listOf(song.songId)) }
             },
             onDismiss = { showPlaylistPicker = false }
         )
@@ -92,10 +136,7 @@ fun SongSheet(
     SongTheme(seed = rememberArtworkSeed(song.songArtUri)) {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            sheetState = rememberBottomSheetState(
-                initialValue = SheetValue.Hidden,
-                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-            ),
+            sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -109,6 +150,8 @@ fun SongSheet(
                 )
             }
         ) {
+            FlyingCover(flight, song.songArtUri, coverSize = 104.dp, corner = 24.dp)
+
             Box {
                 SheetBackdrop(artUri = song.songArtUri, modifier = Modifier.matchParentSize())
 
@@ -120,6 +163,8 @@ fun SongSheet(
                         CoverImage(
                             path = song.songArtUri,
                             modifier = Modifier
+                                .onGloballyPositioned { flight.cover = it }
+                                .graphicsLayer { alpha = if (flight.hasLeft) 0f else 1f }
                                 .size(104.dp)
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -167,9 +212,10 @@ fun SongSheet(
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable(role = Role.Button) {
-                                    playbackViewModel.playSong(song, playlist, source)
-                                    onDismiss()
-                                    onOpenPlayer()
+                                    closeAfter {
+                                        playbackViewModel.playSong(song, playlist, source)
+                                        onOpenPlayer()
+                                    }
                                 }
                         ) {
                             Icon(
@@ -218,7 +264,7 @@ fun SongSheet(
                             iconRes = R.drawable.song_options_playnext,
                             label = "Play next",
                             shape = RoundedCornerShape(topStart = big, topEnd = small, bottomEnd = small, bottomStart = small),
-                            onClick = { playbackViewModel.addToNext(song); onDismiss() },
+                            onClick = { queue("Playing next") { playbackViewModel.addToNext(song) } },
                             enabled = playbackViewModel.canAddToQueue,
                             modifier = Modifier.weight(1f)
                         )
@@ -226,7 +272,7 @@ fun SongSheet(
                             iconRes = R.drawable.song_options_addtoqueue,
                             label = "Add to queue",
                             shape = RoundedCornerShape(topStart = small, topEnd = big, bottomEnd = small, bottomStart = small),
-                            onClick = { playbackViewModel.addToQueue(song); onDismiss() },
+                            onClick = { queue("Added to queue") { playbackViewModel.addToQueue(song) } },
                             enabled = playbackViewModel.canAddToQueue,
                             modifier = Modifier.weight(1f)
                         )
@@ -252,7 +298,7 @@ fun SongSheet(
                                 iconRes = R.drawable.album,
                                 label = "Go to album",
                                 shape = RoundedCornerShape(topStart = small, topEnd = small, bottomEnd = big, bottomStart = small),
-                                onClick = { onDismiss(); onGoToAlbum() },
+                                onClick = { closeAfter(onGoToAlbum) },
                                 modifier = Modifier.weight(1f)
                             )
                         }

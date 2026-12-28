@@ -1,6 +1,7 @@
 package com.tejasnair.apollo.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -82,10 +83,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -139,8 +142,10 @@ fun BottomDock(
     onUndo: () -> Unit,
     onCloseUndo: () -> Unit,
     playbackViewModel: PlaybackViewModel,
+    queueLanding: QueueLanding,
     modifier: Modifier = Modifier
 ) {
+    queueLanding.Bumps()
     val appColours = MaterialTheme.colorScheme
     val songAmount by animateFloatAsState(if (hasSong) 1f else 0f, label = "dockColours")
     val showsPlayer by remember(sheetState) { derivedStateOf { sheetState.dismissal < 1f } }
@@ -214,7 +219,8 @@ fun BottomDock(
                 val reachPx = (gapPx * reach).roundToInt()
 
                 Column(
-                    modifier = Modifier.drawWithContent {
+                    // Dips as a cover lands on it
+                    modifier = Modifier.graphicsLayer { translationY = queueLanding.push * 4.dp.toPx() }.drawWithContent {
                         drawContent()
                         // Hides the two borders along the part of the seam where the cards still touch
                         if (showsPlayer && sheetState.dismissal < 1f && sheetState.expansion == 0f && stillJoined(swipe.progress)) {
@@ -255,7 +261,8 @@ fun BottomDock(
                                 playbackViewModel = playbackViewModel,
                                 onOpenPlayer = onOpenPlayer,
                                 onDismissQueue = onDismissQueue,
-                                onArtPositioned = { sheetState.miniArtBounds = it }
+                                onArtPositioned = { sheetState.miniArtBounds = it },
+                                landing = queueLanding
                             )
                         }
                     }
@@ -391,7 +398,8 @@ internal fun MiniPlayer(
     onDismissQueue: () -> Unit,
     modifier: Modifier = Modifier,
     showArt: Boolean = true,
-    onArtPositioned: ((Rect) -> Unit)? = null
+    onArtPositioned: ((Rect) -> Unit)? = null,
+    landing: QueueLanding? = null
 ) {
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
@@ -430,7 +438,13 @@ internal fun MiniPlayer(
                     modifier = Modifier
                         .size(46.dp)
                         .then(if (onArtPositioned != null) Modifier.onGloballyPositioned { onArtPositioned(it.boundsInRoot()) } else Modifier)
-                        .graphicsLayer { alpha = if (showArt) 1f else 0f }
+                        .then(if (landing != null) Modifier.onGloballyPositioned { landing.art = it } else Modifier)
+                        .graphicsLayer {
+                            alpha = if (showArt && landing?.isAwaitingCover != true) 1f else 0f
+                            val scale = 1f + 0.14f * (landing?.push ?: 0f)
+                            scaleX = scale
+                            scaleY = scale
+                        }
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
@@ -444,13 +458,18 @@ internal fun MiniPlayer(
                         maxLines = 1,
                         modifier = Modifier.basicMarquee()
                     )
-                    Text(
-                        text = playing?.detail.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Crossfade(targetState = landing?.message, label = "queueMessage") { message ->
+                        Text(
+                            text = message ?: playing?.detail.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (message != null) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (message == null) Modifier
+                            else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
                 }
             }
 
