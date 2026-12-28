@@ -10,5 +10,9 @@ class PlaybackSessionRepository(private val playbackSessionDao: PlaybackSessionD
 
     suspend fun saveSession(session: PlaybackSession) = playbackSessionDao.saveSession(session)
 
+    /** Updates how far the saved queue has got. */
+    suspend fun updatePlace(index: Int, songId: String, positionMs: Long) =
+        playbackSessionDao.updatePlace(index, songId, positionMs.coerceAtLeast(0L), System.currentTimeMillis())
+
     suspend fun clearSession() = playbackSessionDao.clearSession()
 }

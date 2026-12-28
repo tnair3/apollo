@@ -27,12 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.apollo.R
+import com.tejasnair.apollo.ui.components.ContinueCard
 import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.LocalDockPadding
 import com.tejasnair.apollo.ui.components.PageHeader
 import com.tejasnair.apollo.ui.components.UploadPill
 import com.tejasnair.apollo.ui.theme.ThemedScreen
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
+import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.apollo.ui.viewmodel.UploadViewModel
 import kotlinx.coroutines.delay
 import java.util.Calendar
@@ -57,11 +59,14 @@ private fun currentHour() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 @Composable
 fun HomeScreen(
     libraryViewModel: LibraryViewModel,
+    playbackViewModel: PlaybackViewModel,
     uploadViewModel: UploadViewModel,
-    navController: NavController
+    navController: NavController,
+    onOpenPlayer: () -> Unit
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
     val albums by libraryViewModel.albums.collectAsState()
+    val continueListening by libraryViewModel.continueListening.collectAsState()
     val batch by uploadViewModel.batch.collectAsState()
     val fileProgress = uploadViewModel.fileProgress.collectAsState()
 
@@ -99,6 +104,15 @@ fun HomeScreen(
                     )
                 }
             )
+
+            continueListening?.let { item ->
+                ContinueCard(
+                    item = item,
+                    playbackViewModel = playbackViewModel,
+                    onOpenPlayer = onOpenPlayer,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 4.dp)
+                )
+            }
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(20.dp),

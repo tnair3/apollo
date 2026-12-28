@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tejasnair.apollo.data.local.database.MusicDatabase
 import com.tejasnair.apollo.data.model.AlbumSummary
 import com.tejasnair.apollo.data.model.PinType
 import com.tejasnair.apollo.data.model.Playlist
@@ -19,6 +20,7 @@ import com.tejasnair.apollo.data.model.SongToPlaylist
 import com.tejasnair.apollo.data.model.VinylDraft
 import com.tejasnair.apollo.data.model.VinylSummary
 import com.tejasnair.apollo.data.repository.PinRepository
+import com.tejasnair.apollo.data.repository.PlaybackSessionRepository
 import com.tejasnair.apollo.data.repository.PlaylistRepository
 import com.tejasnair.apollo.data.repository.SettingsRepository
 import com.tejasnair.apollo.data.repository.SongRepository
@@ -76,6 +78,15 @@ class LibraryViewModel(
     val featuredVinyl: StateFlow<VinylSummary?> =
         combine(vinylSummaries, settings.featuredVinylId) { vinyls, id -> vinyls.find { it.vinyl.vinylId == id } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** What was played last, or null when there is nothing to continue. */
+    val continueListening: StateFlow<ContinueListening?> = combine(
+        PlaybackSessionRepository(MusicDatabase.getDatabase(application).playbackSessionDao()).session,
+        allSongs,
+        playlistSummaries,
+        vinylSummaries
+    ) { session, songs, playlists, vinyls -> continueListening(session, songs, playlists, vinyls) }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // --- LIBRARY TABS ---
 

@@ -235,7 +235,7 @@ class MainActivity : ComponentActivity() {
                             predictivePopEnterTransition = { backEnter() },
                             predictivePopExitTransition = { backExit() }
                         ) {
-                            composable("home") { HomeScreen(libraryViewModel, uploadViewModel, navController) }
+                            composable("home") { HomeScreen(libraryViewModel, playbackViewModel, uploadViewModel, navController, openPlayer) }
                             composable("library") {
                                 CoverFlightPage {
                                     LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer)
