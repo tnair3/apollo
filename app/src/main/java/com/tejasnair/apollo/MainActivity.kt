@@ -76,6 +76,7 @@ import com.tejasnair.apollo.ui.navigation.backExit
 import com.tejasnair.apollo.ui.navigation.openEnter
 import com.tejasnair.apollo.ui.navigation.openExit
 import com.tejasnair.apollo.ui.navigation.openTab
+import com.tejasnair.apollo.ui.navigation.previousRoute
 import com.tejasnair.apollo.ui.navigation.showsDock
 import com.tejasnair.apollo.ui.screens.*
 import com.tejasnair.apollo.ui.theme.ApolloTheme
@@ -235,7 +236,13 @@ class MainActivity : ComponentActivity() {
                             predictivePopEnterTransition = { backEnter() },
                             predictivePopExitTransition = { backExit() }
                         ) {
-                            composable("home") { HomeScreen(libraryViewModel, playbackViewModel, uploadViewModel, navController, openPlayer) }
+                            composable("home") {
+                                CoverFlightPage(start = BottomTab.HOME.route) {
+                                    HomeScreen(
+                                        libraryViewModel, playbackViewModel, uploadViewModel, navController, tabRetaps, openPlayer
+                                    )
+                                }
+                            }
                             composable("library") {
                                 CoverFlightPage {
                                     LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer)
@@ -249,7 +256,7 @@ class MainActivity : ComponentActivity() {
                                 arguments = listOf(navArgument("vinylId") { type = NavType.StringType })
                             ) { backStackEntry ->
                                 val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
-                                CoverFlightPage {
+                                CoverFlightPage(start = remember { navController.previousRoute }) {
                                     VinylScreen(
                                         vinylId, libraryViewModel, playbackViewModel, navController, openPlayer,
                                         onEditingChange = { isEditingVinyl = it }
@@ -282,7 +289,7 @@ class MainActivity : ComponentActivity() {
                             ) { backStackEntry ->
                                 val name = backStackEntry.arguments?.getString("albumName") ?: ""
                                 val artist = backStackEntry.arguments?.getString("albumArtist") ?: ""
-                                CoverFlightPage {
+                                CoverFlightPage(start = remember { navController.previousRoute }) {
                                     AlbumScreen(name, artist, libraryViewModel, playbackViewModel, navController, openPlayer)
                                 }
                             }
@@ -291,7 +298,7 @@ class MainActivity : ComponentActivity() {
                                 arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
                             ) { backStackEntry ->
                                 val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
-                                CoverFlightPage {
+                                CoverFlightPage(start = remember { navController.previousRoute }) {
                                     PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, openPlayer)
                                 }
                             }

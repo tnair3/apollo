@@ -105,7 +105,7 @@ fun VinylsTab(
 
 @Composable
 private fun rememberSleeveFlight(summary: VinylSummary) = rememberCoverFlight(
-    key = vinylCoverKey(summary.vinyl.vinylId),
+    coverKey = vinylCoverKey(summary.vinyl.vinylId),
     corner = VinylSleeveCorner,
     otherCorner = VinylPageCorner
 )
