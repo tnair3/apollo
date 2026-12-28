@@ -34,11 +34,16 @@ import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.AppTheme
 import com.tejasnair.apollo.ui.theme.LocalAppearance
+import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.theme.glowAndDots
+import com.tejasnair.apollo.ui.theme.rememberArtworkSeed
 import com.tejasnair.apollo.ui.viewmodel.ContinueListening
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 
-/** The last thing that was played, with a button to carry on. It follows the player while something is playing. */
+/**
+ * The last thing that was played, with a button to carry on. It follows the player while something is
+ * playing, and takes its colours from the cover it shows.
+ */
 @Composable
 fun ContinueCard(
     item: ContinueListening,
@@ -46,17 +51,32 @@ fun ContinueCard(
     onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colours = MaterialTheme.colorScheme
-    val isBlack = LocalAppearance.current.theme == AppTheme.BLACK
-    val shape = RoundedCornerShape(28.dp)
-
     // A side that has finished stays in the player, but there is only the next one to continue
     val currentSongId = playbackViewModel.currentSongId.takeUnless { playbackViewModel.hasFinished }
     val isLoaded = currentSongId != null
-    val isPlaying = isLoaded && playbackViewModel.isPlaying
     val index = if (isLoaded) {
         currentIndex(item, currentSongId, playbackViewModel.currentQueueIndex)
     } else item.index
+
+    SongTheme(seed = rememberArtworkSeed(item.coverAt(index))) {
+        CardContent(item, index, isLoaded, playbackViewModel, onOpenPlayer, modifier)
+    }
+}
+
+/** [index] is the song to show. [isLoaded] is whether it is in the player, rather than waiting to be continued. */
+@Composable
+private fun CardContent(
+    item: ContinueListening,
+    index: Int,
+    isLoaded: Boolean,
+    playbackViewModel: PlaybackViewModel,
+    onOpenPlayer: () -> Unit,
+    modifier: Modifier
+) {
+    val colours = MaterialTheme.colorScheme
+    val isBlack = LocalAppearance.current.theme == AppTheme.BLACK
+    val shape = RoundedCornerShape(28.dp)
+    val isPlaying = isLoaded && playbackViewModel.isPlaying
     val song = item.songs[index]
 
     val shown by rememberUpdatedState(item)
@@ -86,7 +106,7 @@ fun ContinueCard(
             .padding(18.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(item, songCover = song.songArtUri)
+            Cover(item, index)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (isPlaying) "now playing" else "continue listening",
@@ -173,13 +193,13 @@ internal fun currentIndex(item: ContinueListening, songId: String?, queueIndex: 
 }
 
 @Composable
-private fun Cover(item: ContinueListening, songCover: String?) {
+private fun Cover(item: ContinueListening, index: Int) {
     val modifier = Modifier
         .size(104.dp)
         .clip(RoundedCornerShape(20.dp))
     if (item.playlist != null) return PlaylistCover(item.playlist, modifier)
 
-    val cover = if (item.sideName != null) item.cover else songCover
+    val cover = item.coverAt(index)
     Box(contentAlignment = Alignment.Center, modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (cover == null) {
             Icon(

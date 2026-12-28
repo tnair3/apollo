@@ -38,6 +38,7 @@ import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.navigation.openAlbum
+import com.tejasnair.apollo.ui.theme.FavouritesTheme
 import com.tejasnair.apollo.ui.theme.ThemedScreen
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
@@ -67,47 +68,50 @@ fun FavouritesScreen(
         onOpenPlayer()
     }
 
-    ThemedScreen {
-        if (songs.isEmpty()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                FavouritesHeader(songs)
-                EmptyLibrary(
-                    imageId = R.drawable.song_favourite_none,
-                    primaryText = "No Favourites",
-                    secondaryText = "Tap the heart on any song"
-                )
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = LocalDockPadding.current)
-            ) {
-                item(key = "header") {
-                    Column {
-                        FavouritesHeader(songs)
-                        Box(modifier = Modifier.padding(horizontal = 14.dp)) {
-                            PlayAndShuffle(
-                                enabled = true,
-                                onPlay = { play(songs) },
-                                onShuffle = { play(songs.shuffled()) }
-                            )
-                        }
-                    }
-                }
-                items(songs, key = { it.songId }) { song ->
-                    SongCard(
-                        song = song,
-                        isCurrent = song.songId == playbackViewModel.currentSongId,
-                        isPlaying = playbackViewModel.isPlaying,
-                        onClick = { selectedSongId = song.songId },
-                        modifier = Modifier
-                            .animateItem()
-                            .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+    FavouritesTheme {
+        ThemedScreen {
+            if (songs.isEmpty()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    FavouritesHeader(songs)
+                    EmptyLibrary(
+                        imageId = R.drawable.song_favourite_none,
+                        primaryText = "No Favourites",
+                        secondaryText = "Tap the heart on any song"
                     )
                 }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = LocalDockPadding.current)
+                ) {
+                    item(key = "header") {
+                        Column {
+                            FavouritesHeader(songs)
+                            Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+                                PlayAndShuffle(
+                                    enabled = true,
+                                    onPlay = { play(songs) },
+                                    onShuffle = { play(songs.shuffled()) }
+                                )
+                            }
+                        }
+                    }
+                    items(songs, key = { it.songId }) { song ->
+                        SongCard(
+                            song = song,
+                            isCurrent = song.songId == playbackViewModel.currentSongId,
+                            isPlaying = playbackViewModel.isPlaying,
+                            onClick = { selectedSongId = song.songId },
+                            showFavourite = false,
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+                        )
+                    }
+                }
+                StatusBarFade(amount = { listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat() })
             }
-            StatusBarFade(amount = { listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat() })
         }
     }
 

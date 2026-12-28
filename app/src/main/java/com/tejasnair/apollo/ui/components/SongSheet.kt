@@ -192,7 +192,7 @@ fun SongSheet(
                             onClick = { libraryViewModel.toggleFavourite(song.songId) }
                         )
                         IconTile(
-                            iconRes = R.drawable.pin,
+                            iconRes = if (isPinned) R.drawable.pin_filled else R.drawable.pin,
                             contentDescription = if (isPinned) "Unpin from home" else "Pin to home",
                             tint = if (isPinned) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             background = if (isPinned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,

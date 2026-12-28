@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -68,16 +69,25 @@ class LibraryViewModel(
     val favouriteSongs: StateFlow<List<Song>> = songRepository.favouriteSongs
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val albums: StateFlow<List<AlbumSummary>> = songRepository.albums
+    private val loadedAlbums: StateFlow<List<AlbumSummary>?> = songRepository.albums
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val albums: StateFlow<List<AlbumSummary>> = loadedAlbums.map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val allPlaylists: StateFlow<List<Playlist>> = playlistRepository.allPlaylists
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val playlistSummaries: StateFlow<List<PlaylistSummary>> = playlistRepository.summaries
+    private val loadedPlaylists: StateFlow<List<PlaylistSummary>?> = playlistRepository.summaries
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val playlistSummaries: StateFlow<List<PlaylistSummary>> = loadedPlaylists.map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val vinylSummaries: StateFlow<List<VinylSummary>> = vinylRepository.summaries
+    private val loadedVinyls: StateFlow<List<VinylSummary>?> = vinylRepository.summaries
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val vinylSummaries: StateFlow<List<VinylSummary>> = loadedVinyls.map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val settings = SettingsRepository(application)
@@ -96,10 +106,16 @@ class LibraryViewModel(
     ) { session, songs, playlists, vinyls -> continueListening(session, songs, playlists, vinyls) }
         .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val pinnedItems: StateFlow<List<PinnedItem>> =
-        combine(pinRepository.pins, allSongs, albums, playlistSummaries, vinylSummaries) { pins, songs, albums, playlists, vinyls ->
-            pinnedItems(pins, songs, albums, playlists, vinyls)
-        }.inBackground()
+    // Waits until everything has loaded. If pins arrived a few at a time, the row on Home would stay on
+    // whichever came first, with the ones before it out of sight
+    val pinnedItems: StateFlow<List<PinnedItem>> = combine(
+        pinRepository.pins,
+        loadedSongs.filterNotNull(),
+        loadedAlbums.filterNotNull(),
+        loadedPlaylists.filterNotNull(),
+        loadedVinyls.filterNotNull()
+    ) { pins, songs, albums, playlists, vinyls -> pinnedItems(pins, songs, albums, playlists, vinyls) }
+        .inBackground()
 
     val recentSongs: StateFlow<List<Song>> = allSongs.map { recentlyAdded(it) }.inBackground()
 

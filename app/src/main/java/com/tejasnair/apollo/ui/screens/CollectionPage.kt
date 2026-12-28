@@ -192,7 +192,7 @@ internal fun CollectionButtons(
         HeaderButton(R.drawable.nav_back_arrow, "Back", onBack)
         Spacer(Modifier.weight(1f))
         HeaderButton(
-            iconRes = R.drawable.pin,
+            iconRes = if (isPinned) R.drawable.pin_filled else R.drawable.pin,
             contentDescription = if (isPinned) "Unpin from Home" else "Pin to Home",
             onClick = onTogglePin,
             tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground

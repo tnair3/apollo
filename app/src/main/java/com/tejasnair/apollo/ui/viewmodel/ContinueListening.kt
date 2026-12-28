@@ -27,6 +27,13 @@ data class ContinueListening(
 ) {
     private val durationMs: Long = songs.sumOf { it.duration }
 
+    /** The cover to show for the song at [index]: the vinyl's or playlist's own, or else the song's. */
+    fun coverAt(index: Int): String? = when {
+        playlist != null -> playlist.playlist.playlistArtUri ?: playlist.covers.firstOrNull()
+        sideName != null -> cover
+        else -> songs[index].songArtUri
+    }
+
     /** How long is left after [positionMs] of the song at [index]. */
     fun timeLeft(index: Int, positionMs: Long): Long =
         (durationMs - songs.take(index).sumOf { it.duration } - positionMs).coerceIn(0L, durationMs)

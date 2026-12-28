@@ -30,9 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -156,6 +160,18 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(hasSong) {
                 if (!hasSong) sheetState.moveTo(PlayerPosition.DISMISSED)
                 else if (sheetState.target == PlayerPosition.DISMISSED) sheetState.moveTo(PlayerPosition.MINI)
+            }
+
+            // However the player is opened, a search underneath should not keep the keyboard over it
+            val focusManager = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
+            LaunchedEffect(sheetState, focusManager, keyboard) {
+                snapshotFlow { sheetState.target == PlayerPosition.OPEN || sheetState.expansion > 0f }
+                    .filter { isOpening -> isOpening }
+                    .collect {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                    }
             }
 
             // Kept after the queue is cleared, so the song stays visible while it slides away

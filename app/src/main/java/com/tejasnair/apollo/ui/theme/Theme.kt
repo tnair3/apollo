@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.tejasnair.apollo.data.model.AppColours
 import com.tejasnair.apollo.data.model.AppTheme
@@ -78,6 +79,17 @@ internal fun SongTheme(
     val black = LocalAppearance.current.theme == AppTheme.BLACK
     MaterialTheme(
         colorScheme = fadingScheme(rememberSeedScheme(seed, black, tinted = true)),
+        typography = Typography,
+        content = content
+    )
+}
+
+/** Colours everything inside in the favourites pink, whichever app colours are chosen. */
+@Composable
+internal fun FavouritesTheme(content: @Composable () -> Unit) {
+    val black = LocalAppearance.current.theme == AppTheme.BLACK
+    MaterialTheme(
+        colorScheme = rememberSeedScheme(FavouritePink.toArgb(), black).copy(primary = FavouritePink),
         typography = Typography,
         content = content
     )

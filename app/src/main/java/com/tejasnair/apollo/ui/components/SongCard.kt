@@ -40,6 +40,7 @@ import com.tejasnair.apollo.ui.theme.currentSongColours
 /**
  * A song in a list. The current song's card rounds out into a pill and takes the song's colours.
  * Leave out [onClick] for a card that can't be tapped, and give [trailing] to replace the details on the right.
+ * Turn off [showFavourite] where every song is a favourite.
  */
 @Composable
 fun SongCard(
@@ -48,6 +49,7 @@ fun SongCard(
     isPlaying: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    showFavourite: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
     // 0 is any other song and 1 is the current one
@@ -100,7 +102,7 @@ fun SongCard(
         if (trailing != null) {
             trailing()
         } else {
-            if (song.isFavourite) {
+            if (showFavourite && song.isFavourite) {
                 Icon(
                     painter = painterResource(R.drawable.song_favourite_true),
                     contentDescription = "Favourite",
