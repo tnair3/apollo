@@ -1,5 +1,15 @@
 package com.tejasnair.apollo.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,10 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,12 +41,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.AppTheme
+import com.tejasnair.apollo.data.model.PlaylistSummary
 import com.tejasnair.apollo.ui.theme.LocalAppearance
 import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.theme.glowAndDots
 import com.tejasnair.apollo.ui.theme.rememberArtworkSeed
 import com.tejasnair.apollo.ui.viewmodel.ContinueListening
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
+import kotlin.math.abs
+import kotlinx.coroutines.flow.collectLatest
+
+/** How long the card takes to change to another song. */
+private const val CHANGE_MILLIS = 450
+
+/** The player's position comes in once a second, so the progress line takes that long to reach each one. */
+private const val UPDATE_MILLIS = 1000
+
+/** A bigger change than this is a jump, instead of the song playing on. */
+private const val PROGRESS_JUMP = 0.01f
 
 /**
  * The last thing that was played, with a button to carry on. It follows the player while something is
@@ -79,6 +104,18 @@ private fun CardContent(
     val position by rememberUpdatedState { if (isLoaded) playbackViewModel.currentPosition else item.positionMs }
     val timeLeft by remember { derivedStateOf { formatLongTime(shown.timeLeft(shownIndex, position())) } }
 
+    // Glides between updates, and faster to a new place when the song changes or is sought
+    val progress = remember { Animatable(shown.progress(shownIndex, position())) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { shown.progress(shownIndex, position()) }.collectLatest { target ->
+            val isJump = abs(target - progress.value) > PROGRESS_JUMP
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = if (isJump) tween(CHANGE_MILLIS) else tween(UPDATE_MILLIS, easing = LinearEasing)
+            )
+        }
+    }
+
     fun continuePlaying() = playbackViewModel.continueQueue(item.songs, item.index, item.positionMs, item.source)
 
     Column(
@@ -108,20 +145,12 @@ private fun CardContent(
                     style = MaterialTheme.typography.labelMedium,
                     color = colours.primary
                 )
-                Text(
-                    text = item.name ?: song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colours.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                )
-                Text(
-                    text = if (item.name == null) song.artists else item.detail ?: song.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colours.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Titles(
+                    CardTitles(
+                        title = item.name ?: song.title,
+                        detail = if (item.name == null) song.artists else item.detail ?: song.title,
+                        index = index
+                    )
                 )
             }
         }
@@ -146,7 +175,7 @@ private fun CardContent(
             }
             Column(modifier = Modifier.weight(1f)) {
                 WavyProgress(
-                    progress = { shown.progress(shownIndex, position()) },
+                    progress = { progress.value },
                     isPlaying = isPlaying,
                     colour = colours.primary,
                     trackColour = colours.primary.copy(alpha = 0.25f),
@@ -160,14 +189,20 @@ private fun CardContent(
                         .fillMaxWidth()
                         .padding(top = 8.dp)
                 ) {
-                    Text(
-                        text = item.sideName ?: "track ${index + 1} of ${item.songs.size}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colours.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Crossfade(
+                        targetState = item.sideName ?: "track ${index + 1} of ${item.songs.size}",
+                        animationSpec = tween(CHANGE_MILLIS),
+                        label = "cardPlace",
                         modifier = Modifier.weight(1f, fill = false)
-                    )
+                    ) { place ->
+                        Text(
+                            text = place,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colours.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = "$timeLeft left",
                         style = MaterialTheme.typography.labelMedium,
@@ -187,17 +222,64 @@ internal fun currentIndex(item: ContinueListening, songId: String?, queueIndex: 
     else -> item.songs.indexOfFirst { it.songId == songId }.takeIf { it >= 0 } ?: item.index
 }
 
+private data class CardTitles(val title: String, val detail: String, val index: Int)
+
+/** Slides to the next song's title, or the other way for the one before. An album's stays put as its songs change. */
+@Composable
+private fun Titles(titles: CardTitles) {
+    AnimatedContent(
+        targetState = titles,
+        contentKey = { it.title to it.detail },
+        transitionSpec = {
+            val side = if (targetState.index == initialState.index - 1) -1 else 1
+            (fadeIn(tween(CHANGE_MILLIS)) + slideInHorizontally(tween(CHANGE_MILLIS)) { side * it / 5 }) togetherWith
+                (fadeOut(tween(CHANGE_MILLIS / 2)) + slideOutHorizontally(tween(CHANGE_MILLIS)) { -side * it / 5 })
+        },
+        label = "cardTitles",
+        modifier = Modifier.fillMaxWidth()
+    ) { shown ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = shown.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+            )
+            Text(
+                text = shown.detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+private data class CardCover(val path: String?, val playlist: PlaylistSummary?, val isVinyl: Boolean)
+
 @Composable
 private fun Cover(item: ContinueListening, index: Int) {
-    val modifier = Modifier
-        .size(104.dp)
-        .clip(RoundedCornerShape(20.dp))
-    if (item.playlist != null) return PlaylistCover(item.playlist, modifier)
-
-    CoverImage(
-        path = item.coverAt(index),
-        loadSize = COVER_PX,
-        placeholder = if (item.sideName != null) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-    )
+    Crossfade(
+        targetState = CardCover(item.coverAt(index), item.playlist, isVinyl = item.sideName != null),
+        animationSpec = tween(CHANGE_MILLIS),
+        label = "cardCover",
+        modifier = Modifier
+            .size(104.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) { cover ->
+        if (cover.playlist != null) {
+            PlaylistCover(cover.playlist, Modifier.fillMaxSize())
+        } else {
+            CoverImage(
+                path = cover.path,
+                loadSize = COVER_PX,
+                placeholder = if (cover.isVinyl) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
 }

@@ -13,26 +13,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
-import com.tejasnair.apollo.ui.theme.FavouritePink
 import com.tejasnair.apollo.ui.theme.currentSongColours
 
 /**
@@ -98,22 +95,23 @@ fun SongCard(
         if (trailing != null) {
             trailing()
         } else {
-            if (showFavourite && song.isFavourite) {
-                Icon(
-                    painter = painterResource(R.drawable.song_favourite_true),
-                    contentDescription = "Favourite",
-                    tint = FavouritePink,
-                    modifier = Modifier.size(16.dp)
+            // Each has its own space after it, so the heart's can open and close with it
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // A card can be given another song, whose heart should just be there
+                if (showFavourite) key(song.songId) { FavouriteMark(song.isFavourite, size = 16.dp, gap = 13.dp) }
+                if (isCurrent) {
+                    PlayingBars(
+                        isPlaying = isPlaying,
+                        colour = songColours.primary,
+                        modifier = Modifier.padding(end = 13.dp)
+                    )
+                }
+                CardText(
+                    text = formatTime(song.duration),
+                    style = MaterialTheme.typography.bodySmall,
+                    colour = detailColour
                 )
             }
-            if (isCurrent) {
-                PlayingBars(isPlaying = isPlaying, colour = songColours.primary)
-            }
-            CardText(
-                text = formatTime(song.duration),
-                style = MaterialTheme.typography.bodySmall,
-                colour = detailColour
-            )
         }
     }
 }
