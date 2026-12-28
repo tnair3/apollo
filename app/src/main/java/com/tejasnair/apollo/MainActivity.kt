@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
                                     LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer)
                                 }
                             }
-                            composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, navController) }
+                            composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, playbackViewModel, navController) }
                             composable("upload") { UploadScreen(navController, uploadViewModel) }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
                             composable(
