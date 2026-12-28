@@ -106,7 +106,8 @@ fun SettingsScreen(
             PageHeader(
                 path = "~/settings",
                 title = "make it yours",
-                onBack = { navController.navigateUp() }
+                onBack = { navController.navigateUp() },
+                iconRes = R.drawable.nav_settings
             )
 
             SettingsSection(title = "appearance") {

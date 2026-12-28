@@ -38,7 +38,7 @@ import com.tejasnair.apollo.R
 /**
  * A page title with its path above it, such as "~/library> filter --favourites".
  * Give [onBack] on pages that are not tabs, and buttons through [actions]. [titleContent] draws the title
- * in a way of its own.
+ * in a way of its own, and [iconRes] goes at the right end of its line.
  */
 @Composable
 fun PageHeader(
@@ -48,6 +48,7 @@ fun PageHeader(
     command: String? = null,
     onBack: (() -> Unit)? = null,
     titleContent: (@Composable () -> Unit)? = null,
+    iconRes: Int? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Column(
@@ -91,23 +92,41 @@ fun PageHeader(
             actions()
         }
 
-        if (titleContent != null) {
-            Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(top = 6.dp)
+        ) {
+            if (titleContent != null) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clearAndSetSemantics {
+                            heading()
+                            text = AnnotatedString(title)
+                        }
+                ) { titleContent() }
+            } else Text(
+                text = title,
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
-                    .padding(top = 6.dp)
-                    .clearAndSetSemantics {
-                        heading()
-                        text = AnnotatedString(title)
-                    }
-            ) { titleContent() }
-        } else Text(
-            text = title,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .semantics { heading() }
-        )
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+
+            if (iconRes != null) {
+                val tint = MaterialTheme.colorScheme.onBackground
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier
+                        .landsFromButton(iconRes, tint)
+                        .size(28.dp)
+                )
+            }
+        }
     }
 }
 

@@ -135,7 +135,14 @@ internal fun UploadHeader(
     actions: @Composable () -> Unit = {}
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
-        PageHeader(path = PATH, title = title, command = command, onBack = onBack, actions = { actions() })
+        PageHeader(
+            path = PATH,
+            title = title,
+            command = command,
+            onBack = onBack,
+            iconRes = R.drawable.nav_upload,
+            actions = { actions() }
+        )
         Text(
             text = details,
             style = MaterialTheme.typography.labelMedium,

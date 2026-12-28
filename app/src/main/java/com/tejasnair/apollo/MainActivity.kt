@@ -61,9 +61,12 @@ import com.tejasnair.apollo.ui.components.BottomDock
 import com.tejasnair.apollo.ui.components.CoverFlightPage
 import com.tejasnair.apollo.ui.components.CoverFlights
 import com.tejasnair.apollo.ui.components.ExpandingPlayerBound
+import com.tejasnair.apollo.ui.components.GrowingPage
 import com.tejasnair.apollo.ui.components.LocalAlbumPeek
 import com.tejasnair.apollo.ui.components.LocalDockPadding
+import com.tejasnair.apollo.ui.components.LocalPageGrowth
 import com.tejasnair.apollo.ui.components.NowPlaying
+import com.tejasnair.apollo.ui.components.PageGrowth
 import com.tejasnair.apollo.ui.components.PlayerPosition
 import com.tejasnair.apollo.ui.components.dockPadding
 import com.tejasnair.apollo.ui.components.nowPlaying
@@ -73,6 +76,8 @@ import com.tejasnair.apollo.ui.navigation.ALBUM_ROUTE
 import com.tejasnair.apollo.ui.navigation.NEW_VINYL_ROUTE
 import com.tejasnair.apollo.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.apollo.ui.navigation.PLAYLIST_ROUTE
+import com.tejasnair.apollo.ui.navigation.SETTINGS_ROUTE
+import com.tejasnair.apollo.ui.navigation.UPLOAD_ROUTE
 import com.tejasnair.apollo.ui.navigation.VINYL_EDITOR_ROUTE
 import com.tejasnair.apollo.ui.navigation.VINYL_ROUTE
 import com.tejasnair.apollo.ui.navigation.backEnter
@@ -211,6 +216,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 val navController = rememberNavController()
                 val albumPeek = remember { AlbumPeekState() }
+                val pageGrowth = remember { PageGrowth() }
                 // Sent when a tab is tapped while its first page is already open, to scroll it to the top
                 val tabRetaps = remember { MutableSharedFlow<BottomTab>(extraBufferCapacity = 1) }
                 val currentEntry by navController.currentBackStackEntryAsState()
@@ -229,7 +235,8 @@ class MainActivity : ComponentActivity() {
                     if (!opensUploads) return@LaunchedEffect
                     opensUploads = false
                     closePlayer()
-                    navController.navigate("upload") { launchSingleTop = true }
+                    pageGrowth.forgetButtons() // There is no button to grow out of
+                    navController.navigate(UPLOAD_ROUTE) { launchSingleTop = true }
                 }
 
                 Box(
@@ -239,18 +246,19 @@ class MainActivity : ComponentActivity() {
                 ) {
                     CoverFlights(
                         LocalDockPadding provides dockPadding(sheetState, hasSong),
-                        LocalAlbumPeek provides albumPeek
+                        LocalAlbumPeek provides albumPeek,
+                        LocalPageGrowth provides pageGrowth
                     ) {
                         NavHost(
                             navController = navController,
                             startDestination = BottomTab.HOME.route,
                             modifier = Modifier.fillMaxSize(),
-                            enterTransition = { openEnter() },
-                            exitTransition = { openExit() },
-                            popEnterTransition = { backEnter() },
-                            popExitTransition = { backExit() },
-                            predictivePopEnterTransition = { backEnter() },
-                            predictivePopExitTransition = { backExit() }
+                            enterTransition = { openEnter(pageGrowth::isFromButton) },
+                            exitTransition = { openExit(pageGrowth::isFromButton) },
+                            popEnterTransition = { backEnter(pageGrowth::isFromButton) },
+                            popExitTransition = { backExit(pageGrowth::isFromButton) },
+                            predictivePopEnterTransition = { backEnter(pageGrowth::isFromButton) },
+                            predictivePopExitTransition = { backExit(pageGrowth::isFromButton) }
                         ) {
                             composable("home") {
                                 CoverFlightPage(start = BottomTab.HOME.route) {
@@ -264,8 +272,14 @@ class MainActivity : ComponentActivity() {
                                     LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer)
                                 }
                             }
-                            composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, playbackViewModel, navController) }
-                            composable("upload") { UploadScreen(navController, uploadViewModel) }
+                            composable(SETTINGS_ROUTE) {
+                                GrowingPage(SETTINGS_ROUTE, pageGrowth) {
+                                    SettingsScreen(settingsViewModel, libraryViewModel, playbackViewModel, navController)
+                                }
+                            }
+                            composable(UPLOAD_ROUTE) {
+                                GrowingPage(UPLOAD_ROUTE, pageGrowth) { UploadScreen(navController, uploadViewModel) }
+                            }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
                             composable(
                                 route = VINYL_ROUTE,

@@ -75,6 +75,7 @@ fun UploadPill(batch: UploadBatch, fileProgress: () -> Float, onClick: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         modifier = Modifier
+            .growsIntoPage(GrowButton.UPLOAD, outline)
             .clip(CircleShape)
             .background(fill)
             .border(1.dp, outline, CircleShape)
@@ -100,15 +101,17 @@ fun UploadPill(batch: UploadBatch, fileProgress: () -> Float, onClick: () -> Uni
             )
             PillText("$percent%", colours.onPrimaryContainer)
         } else {
+            val tint = when {
+                batch.isWaiting -> colours.primary
+                batch.isFinished -> colours.onPrimary
+                else -> colours.onBackground
+            }
             Icon(
                 painter = painterResource(if (batch.isFinished) R.drawable.tick else R.drawable.nav_upload),
                 contentDescription = null,
-                tint = when {
-                    batch.isWaiting -> colours.primary
-                    batch.isFinished -> colours.onPrimary
-                    else -> colours.onBackground
-                },
-                modifier = Modifier.size(if (batch.isFinished) 24.dp else 20.dp)
+                tint = tint,
+                modifier = if (batch.isFinished) Modifier.size(24.dp)
+                else Modifier.travelsToTitle(GrowButton.UPLOAD, tint).size(20.dp)
             )
             if (batch.isWaiting) PillText("${batch.files.size}", colours.onBackground)
         }

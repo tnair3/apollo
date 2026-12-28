@@ -35,12 +35,16 @@ import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.ui.components.ContinueCard
 import com.tejasnair.apollo.ui.components.EmptyLibrary
+import com.tejasnair.apollo.ui.components.GrowButton
 import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.LocalDockPadding
+import com.tejasnair.apollo.ui.components.LocalPageGrowth
 import com.tejasnair.apollo.ui.components.PageHeader
 import com.tejasnair.apollo.ui.components.SongCard
 import com.tejasnair.apollo.ui.components.SongSheet
 import com.tejasnair.apollo.ui.components.UploadPill
+import com.tejasnair.apollo.ui.components.growsIntoPage
+import com.tejasnair.apollo.ui.components.travelsToTitle
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.navigation.openAlbum
 import com.tejasnair.apollo.ui.navigation.openPlaylist
@@ -118,6 +122,12 @@ fun HomeScreen(
         is PinnedItem.OfVinyl -> navController.openVinyl(item.vinyl.vinyl.vinylId)
     }
 
+    val growth = LocalPageGrowth.current
+    fun openPage(button: GrowButton) {
+        growth?.openFrom(button)
+        navController.navigate(button.route) { launchSingleTop = true }
+    }
+
     ThemedScreen {
         Column(
             modifier = Modifier
@@ -132,16 +142,18 @@ fun HomeScreen(
                 path = "~/home",
                 title = greeting,
                 actions = {
-                    UploadPill(batch, { fileProgress.value }, onClick = { navController.navigate("upload") })
+                    UploadPill(batch, { fileProgress.value }, onClick = { openPage(GrowButton.UPLOAD) })
                     HeaderButton(
                         iconRes = R.drawable.nav_settings,
                         contentDescription = "Settings",
-                        onClick = { navController.navigate("settings") }
+                        onClick = { openPage(GrowButton.SETTINGS) },
+                        modifier = Modifier.growsIntoPage(GrowButton.SETTINGS, MaterialTheme.colorScheme.outlineVariant),
+                        iconModifier = Modifier.travelsToTitle(GrowButton.SETTINGS, MaterialTheme.colorScheme.onBackground)
                     )
                 }
             )
 
-            if (isEmpty) EmptyHome(batch.isUploading, onUpload = { navController.navigate("upload") })
+            if (isEmpty) EmptyHome(batch.isUploading, onUpload = { openPage(GrowButton.UPLOAD_WHEN_EMPTY) })
 
             continueListening?.let { item ->
                 ContinueCard(
@@ -237,7 +249,10 @@ private fun EmptyHome(isUploading: Boolean, onUpload: () -> Unit) {
             primaryText = if (isUploading) "Almost there" else "No music yet",
             secondaryText = if (isUploading) "Your songs will show up here" else "Upload some to get started"
         )
-        Button(onClick = onUpload) {
+        Button(
+            onClick = onUpload,
+            modifier = Modifier.growsIntoPage(GrowButton.UPLOAD_WHEN_EMPTY, MaterialTheme.colorScheme.primary)
+        ) {
             Text(if (isUploading) "See progress" else "Upload music")
         }
     }

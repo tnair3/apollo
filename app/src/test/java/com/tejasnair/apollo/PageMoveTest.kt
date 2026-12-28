@@ -37,4 +37,14 @@ class PageMoveTest {
         assertEquals(PageMove.SLIDE, pageMove("home", "settings"))
         assertEquals(PageMove.SLIDE, pageMove("library", NEW_VINYL_ROUTE))
     }
+
+    @Test
+    fun uploadAndSettings_growOnlyWhenTheirButtonOpenedThem() {
+        val byButton = { route: String? -> route == "upload" }
+        assertEquals(PageMove.GROW, pageMove("home", "upload", byButton))
+        assertEquals(PageMove.GROW, pageMove("upload", "home", byButton))
+        assertEquals(PageMove.SLIDE, pageMove("home", "settings", byButton))
+        assertEquals(PageMove.SLIDE, pageMove("library", "upload", byButton))
+        assertEquals(PageMove.SLIDE, pageMove("home", "upload"))
+    }
 }
