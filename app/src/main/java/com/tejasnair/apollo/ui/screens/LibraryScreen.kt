@@ -1,6 +1,7 @@
 package com.tejasnair.apollo.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -47,6 +48,7 @@ import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.apollo.ui.viewmodel.QueueSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -130,6 +132,17 @@ fun LibraryScreen(
         }
     }
 
+    // Rows keep their place when a list changes, so without this a search could leave a tab part way down its
+    // results. Every tab goes back to its top, as they all share the search
+    LaunchedEffect(libraryViewModel) {
+        snapshotFlow { libraryViewModel.librarySearch }.drop(1).collect {
+            if (songsState.firstVisibleItemIndex > 0) songsState.requestScrollToItem(0)
+            if (albumsState.firstVisibleItemIndex > 0) albumsState.requestScrollToItem(0)
+            if (playlistsState.firstVisibleItemIndex > 0) playlistsState.requestScrollToItem(0)
+            if (vinylsState.firstVisibleItemIndex > 0) vinylsState.requestScrollToItem(0)
+        }
+    }
+
     LaunchedEffect(tabRetaps) {
         // Latest, so touching the list to stop it scrolling only ends that one tap
         tabRetaps.filter { it == BottomTab.LIBRARY }.collectLatest {
@@ -160,9 +173,11 @@ fun LibraryScreen(
                         beyondViewportPageCount = if (isPageArriving()) 0 else 1
                     ) { pageIndex ->
                         when (pageIndex) {
-                            0 -> {
-                                if (filteredSongs.isEmpty()) {
-                                    EmptyTab("songs", searchQuery, headerHeight)
+                            // Fades, so the last rows can leave as the message comes in
+                            0 -> Crossfade(filteredSongs.isEmpty(), label = "songsOrNone") { hasNone ->
+                                if (hasNone) {
+                                    // Without a search, they just haven't loaded yet
+                                    if (searchQuery.isNotBlank()) EmptyTab("songs", searchQuery, headerHeight)
                                 } else {
                                     SongsTab(
                                         songs = filteredSongs,
