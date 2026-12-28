@@ -67,33 +67,35 @@ fun AlbumsTab(
     headerHeight: Dp,
     navController: NavController
 ) {
-    val covers = remember(albums) { albums.map { it.coverUri } }
-    val glows = rememberCoverGlows(covers)
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .coverGlows(gridState, covers, glows, sidePadding = SidePadding, spacing = Spacing)
-        )
-        LazyVerticalGrid(
-            // Two across on a phone, and more on a wider screen
-            columns = GridCells.Adaptive(minSize = 130.dp),
-            state = gridState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = SidePadding, end = SidePadding, bottom = LocalDockPadding.current),
-            horizontalArrangement = Arrangement.spacedBy(Spacing),
-            verticalArrangement = Arrangement.spacedBy(Spacing)
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(headerHeight)) }
-            items(albums) { album ->
-                AlbumCover(
-                    album = album,
-                    onOpen = { navController.openAlbum(album.album, album.albumArtists) }
-                )
-            }
+    LazyVerticalGrid(
+        // Two across on a phone, and more on a wider screen
+        columns = GridCells.Adaptive(minSize = 130.dp),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = SidePadding, end = SidePadding, bottom = LocalDockPadding.current),
+        horizontalArrangement = Arrangement.spacedBy(Spacing),
+        verticalArrangement = Arrangement.spacedBy(Spacing)
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(headerHeight)) }
+        items(albums) { album ->
+            AlbumCover(
+                album = album,
+                onOpen = { navController.openAlbum(album.album, album.albumArtists) }
+            )
         }
     }
+}
+
+/** The glows behind the covers in [AlbumsTab], drawn behind every tab. See [coverGlows] for [pagesAway]. */
+@Composable
+internal fun AlbumGlows(albums: List<AlbumSummary>, gridState: LazyGridState, pagesAway: () -> Float) {
+    val covers = remember(albums) { albums.map { it.coverUri } }
+    val glows = rememberCoverGlows(covers)
+    Spacer(
+        Modifier
+            .fillMaxSize()
+            .coverGlows(gridState, covers, glows, sidePadding = SidePadding, spacing = Spacing, pagesAway = pagesAway)
+    )
 }
 
 @Composable

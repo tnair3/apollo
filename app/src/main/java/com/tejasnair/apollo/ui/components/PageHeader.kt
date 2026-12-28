@@ -23,8 +23,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,7 +37,8 @@ import com.tejasnair.apollo.R
 
 /**
  * A page title with its path above it, such as "~/library> filter --favourites".
- * Give [onBack] on pages that are not tabs, and buttons through [actions].
+ * Give [onBack] on pages that are not tabs, and buttons through [actions]. [titleContent] draws the title
+ * in a way of its own.
  */
 @Composable
 fun PageHeader(
@@ -43,6 +47,7 @@ fun PageHeader(
     modifier: Modifier = Modifier,
     command: String? = null,
     onBack: (() -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Column(
@@ -86,7 +91,16 @@ fun PageHeader(
             actions()
         }
 
-        Text(
+        if (titleContent != null) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clearAndSetSemantics {
+                        heading()
+                        text = AnnotatedString(title)
+                    }
+            ) { titleContent() }
+        } else Text(
             text = title,
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,

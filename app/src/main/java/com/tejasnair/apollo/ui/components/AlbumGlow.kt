@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.tejasnair.apollo.data.local.files.CoverGlow
 import com.tejasnair.apollo.data.local.files.GLOW_COVER_SIZE
 import com.tejasnair.apollo.data.local.files.GLOW_SIZE
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The size to draw a glow, compared to its cover, for the blurred cover inside to match the real one. */
@@ -60,34 +62,46 @@ internal fun rememberCoverGlows(coverPaths: List<String?>): Map<String, ImageBit
 /**
  * Draws a glow behind every cover in a grid, with dots over them. This is one layer under the whole
  * grid, because a glow drawn with its own cover would spill over the covers before it.
+ *
+ * It goes behind all of the library's pages, so a glow isn't cut off at the edge of its own. [pagesAway] is how
+ * many pages to the right of the middle the grid is, or to the left if below 0. The glows fade as it leaves.
  */
 internal fun Modifier.coverGlows(
     grid: LazyGridState,
     coverPaths: List<String?>,
     glows: Map<String, ImageBitmap>,
     sidePadding: Dp,
-    spacing: Dp
+    spacing: Dp,
+    pagesAway: () -> Float
 ): Modifier = this
     // A layer of its own, so the dots can be kept to where there is glow
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+        alpha = (1f - abs(pagesAway())).coerceAtLeast(0f)
+    }
     .drawWithCache {
         val dotSpacing = 18.dp.toPx()
-        val columns = (size.width / dotSpacing).toInt()
+        val columns = (size.width / dotSpacing).toInt() + 1
         val rows = (size.height / dotSpacing).toInt()
         val dots = buildList {
             for (column in 0..columns) {
                 for (row in 0..rows) {
-                    add(Offset((column + 0.5f) * dotSpacing, (row + 0.5f) * dotSpacing))
+                    // One extra to the left, for when they move to the right
+                    add(Offset((column - 0.5f) * dotSpacing, (row + 0.5f) * dotSpacing))
                 }
             }
         }
         onDrawBehind {
+            val away = pagesAway()
+            if (abs(away) >= 1f) return@onDrawBehind
+            val shift = away * size.width
+
             val layout = grid.layoutInfo
             layout.visibleItemsInfo.forEach { item ->
                 // The first item is the space for the header
                 val glow = glows[coverPaths.getOrNull(item.index - 1)] ?: return@forEach
                 val cover = item.size.width.toFloat()
-                val centreX = sidePadding.toPx() + item.column * (cover + spacing.toPx()) + cover / 2
+                val centreX = shift + sidePadding.toPx() + item.column * (cover + spacing.toPx()) + cover / 2
                 val centreY = item.offset.y - layout.viewportStartOffset + cover / 2
 
                 // Fades as the cover leaves the screen, as a glow goes when its cover does
@@ -100,13 +114,15 @@ internal fun Modifier.coverGlows(
                     alpha = 0.85f * onScreen.coerceIn(0f, 1f)
                 )
             }
-            drawPoints(
-                points = dots,
-                pointMode = PointMode.Points,
-                color = Color.White.copy(alpha = 0.22f),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round,
-                blendMode = BlendMode.SrcAtop // Only where there is glow
-            )
+            translate(left = shift.mod(dotSpacing)) {
+                drawPoints(
+                    points = dots,
+                    pointMode = PointMode.Points,
+                    color = Color.White.copy(alpha = 0.22f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    blendMode = BlendMode.SrcAtop // Only where there is glow
+                )
+            }
         }
     }
