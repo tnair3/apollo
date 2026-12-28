@@ -27,9 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +54,7 @@ import com.tejasnair.apollo.ui.components.PlayPauseIcon
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
+import com.tejasnair.apollo.ui.components.rememberStepMotion
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.apollo.ui.viewmodel.QueueSource
 
@@ -75,6 +74,7 @@ internal fun VinylPlayerPage(
     playbackViewModel: PlaybackViewModel,
     onClose: () -> Unit,
     onOpenTracks: () -> Unit,
+    winder: SideWinder,
     spin: MutableFloatState,
     labelAlpha: () -> Float,
     onLabelPositioned: (LayoutCoordinates?) -> Unit
@@ -91,11 +91,9 @@ internal fun VinylPlayerPage(
     val lengths = songs.map { it.duration }
     val length = lengths.sum()
 
-    val winder = remember { SideWinder() }
-    var playsAfterWinding by remember { mutableStateOf(false) }
     val hasFinished = holdWhileClosing(isLoaded, playbackViewModel.hasFinished) && next == null && !winder.isWinding
     // The music pauses while winding, but the buttons shouldn't flicker
-    val isPlaying = if (winder.isWinding) playsAfterWinding else playbackViewModel.isPlaying && flipping == null
+    val isPlaying = if (winder.isWinding) winder.playsAfter else playbackViewModel.isPlaying && flipping == null
 
     val playingTrack = holdWhileClosing(isLoaded, playbackViewModel.currentQueueIndex).coerceAtLeast(0)
     val time = when {
@@ -126,8 +124,8 @@ internal fun VinylPlayerPage(
 
     suspend fun wind(direction: Int) {
         if (winder.isWinding) return // The other button is already held
-        playsAfterWinding = playbackViewModel.startWinding()
-        winder.wind(direction, fromMs = time, lengthMs = length) { endWinding(it, playsAfterWinding) }
+        winder.playsAfter = playbackViewModel.startWinding()
+        winder.wind(direction, fromMs = time, lengthMs = length) { endWinding(it, winder.playsAfter) }
     }
 
     fun step(deltaMs: Long) =
@@ -350,6 +348,7 @@ private fun SideButtons(
                 colour = colours.surfaceContainerHigh,
                 contentColour = colours.onSurface,
                 onClick = onRestart,
+                turn = -360f,
                 enabled = enabled,
                 modifier = Modifier.weight(1f)
             )
@@ -396,6 +395,7 @@ private fun SideButtons(
                     colour = colours.secondaryContainer,
                     contentColour = colours.onSecondaryContainer,
                     onClick = { onFlip(previousSide, true) },
+                    turn = -180f,
                     enabled = enabled,
                     modifier = Modifier.weight(1f)
                 )
@@ -407,6 +407,7 @@ private fun SideButtons(
                     colour = if (hasFinished) colours.primary else colours.secondaryContainer,
                     contentColour = if (hasFinished) colours.onPrimary else colours.onSecondaryContainer,
                     onClick = { onFlip(nextSide, false) },
+                    turn = 180f,
                     enabled = enabled,
                     modifier = Modifier.weight(1f)
                 )
@@ -415,7 +416,10 @@ private fun SideButtons(
     }
 }
 
-/** [label] is what screen readers say. [text] is a small line and a larger one, or null for only the icon. [icon] replaces [iconRes]. */
+/**
+ * [label] is what screen readers say. [text] is a small line and a larger one, or null for only the icon.
+ * [icon] replaces [iconRes]. [turn] is how many degrees the icon turns with each tap.
+ */
 @Composable
 private fun SideButton(
     iconRes: Int?,
@@ -429,8 +433,11 @@ private fun SideButton(
     text: Pair<String, String>? = null,
     isMirrored: Boolean = false,
     iconSize: Int = 23,
+    turn: Float = 0f,
     icon: (@Composable (Modifier) -> Unit)? = null
 ) {
+    val turns = rememberStepMotion()
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -438,7 +445,10 @@ private fun SideButton(
             .fillMaxHeight()
             .clip(shape)
             .background(colour)
-            .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, onClickLabel = label, role = Role.Button) {
+                if (turn != 0f) turns.step()
+                onClick()
+            }
             .padding(horizontal = 12.dp)
     ) {
         if (icon != null) icon(Modifier.size(iconSize.dp).semantics { contentDescription = label })
@@ -448,7 +458,10 @@ private fun SideButton(
             tint = contentColour,
             modifier = Modifier
                 .size(iconSize.dp)
-                .graphicsLayer { scaleX = if (isMirrored) -1f else 1f }
+                .graphicsLayer {
+                    scaleX = if (isMirrored) -1f else 1f
+                    rotationZ = turns.value * turn
+                }
         )
         if (text != null) {
             Spacer(Modifier.width(11.dp))

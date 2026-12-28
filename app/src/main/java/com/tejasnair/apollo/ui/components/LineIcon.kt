@@ -3,6 +3,7 @@ package com.tejasnair.apollo.ui.components
 import kotlin.math.PI
 import kotlin.math.acos
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.tan
@@ -184,3 +185,41 @@ internal val DescendingIcon = LineIcon(
         straight(11f, 12f, 15f, 12f)
     )
 )
+
+// Skip and wind. Their arrows run along: each moves up to the next one's place as a new one comes in behind
+
+/** [count] arrows, each [gap] after the last. The last one leaves behind the [bar], if there is one. */
+internal class ArrowRun(val arrow: IconLine, val count: Int, val gap: Float, val thickness: Float, val bar: IconLine? = null)
+
+internal val SkipRun = ArrowRun(
+    arrow = line(
+        Corner(3f, 12f), Corner(3f, 2.47f, 2f), Corner(18.89f, 12f, 2f), Corner(3f, 21.53f, 2f), Corner(3f, 12f)
+    ),
+    count = 1,
+    gap = 19f,
+    thickness = 2f,
+    bar = straight(21f, 4f, 21f, 20f)
+)
+
+internal val WindRun = ArrowRun(
+    arrow = line(Corner(4f, 12f), Corner(4f, 7f), Corner(11f, 12f), Corner(4f, 17f), Corner(4f, 12f)),
+    count = 2,
+    gap = 9f,
+    thickness = 1.9f
+)
+
+/** How far along to draw an arrow, and how much of it to show. */
+internal data class RunningArrow(val shift: Float, val alpha: Float)
+
+/** The arrows after running [place] places. Every whole number looks the same, so they can stop at any of them. */
+internal fun runningArrows(run: ArrowRun, place: Float): List<RunningArrow> {
+    val along = place - floor(place)
+    return (-1 until run.count).map { index ->
+        val alpha = when (index) {
+            -1 -> along
+            run.count - 1 -> 1f - along
+            else -> 1f
+        }
+        RunningArrow(shift = (index + along) * run.gap, alpha = alpha)
+    }
+}

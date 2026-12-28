@@ -12,6 +12,7 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -107,11 +108,14 @@ import com.tejasnair.apollo.ui.components.LoopOneIcon
 import com.tejasnair.apollo.ui.components.MorphIcon
 import com.tejasnair.apollo.ui.components.PlayPauseIcon
 import com.tejasnair.apollo.ui.components.PlayerStatus
+import com.tejasnair.apollo.ui.components.RunningIcon
 import com.tejasnair.apollo.ui.components.SkipIndicator
+import com.tejasnair.apollo.ui.components.SkipRun
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.WavySlider
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
+import com.tejasnair.apollo.ui.components.rememberStepMotion
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.Dispatchers
@@ -175,6 +179,12 @@ private fun readSampleRate(filePath: String): Int? {
     }
 }
 
+/** Longer than the gap in the sound when a song is skipped or sought, so only a real pause lets the glow go. */
+private const val PAUSE_WAIT_MILLIS = 250
+
+private const val PAUSE_FADE_MILLIS = 700
+private const val PLAY_FADE_MILLIS = 450
+
 /** The queue covers most of the way up in its first moments, so its glow has to be there early to be seen. */
 private const val GLOW_APPEAR_MILLIS = 140
 
@@ -202,6 +212,18 @@ fun NowPlayingScreen(
     val vinyls by libraryViewModel.vinylSummaries.collectAsState()
     val vinyl = side?.let { playing -> vinyls.find { it.vinyl.vinylId == playing.vinylId } }
     val songsById = remember(allSongs) { allSongs.associateBy { it.songId } }
+
+    // The glow is only there while something plays. Turning a record over or winding it along counts too
+    val winder = remember { SideWinder() }
+    val isActive = holdWhileClosing(
+        isCurrent = playbackViewModel.currentSongId != null,
+        playbackViewModel.isPlaying || playbackViewModel.flippingTo != null || winder.isWinding && winder.playsAfter
+    )
+    val playingGlow by animateFloatAsState(
+        targetValue = if (isActive) 1f else 0f,
+        animationSpec = if (isActive) tween(PLAY_FADE_MILLIS) else tween(PAUSE_FADE_MILLIS, delayMillis = PAUSE_WAIT_MILLIS),
+        label = "playingGlow"
+    )
 
     HideStatusBar()
     BackHandler(enabled = showQueue) { showQueue = false }
@@ -237,7 +259,7 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            PlayerBackdrop(artUri = cover, glow = { if (isQueue) queueGlow else 1f })
+            PlayerBackdrop(artUri = cover, glow = { if (isQueue) playingGlow * queueGlow else playingGlow })
 
             if (isQueue && vinyl != null) {
                 SideTracksScreen(
@@ -261,6 +283,7 @@ fun NowPlayingScreen(
                     playbackViewModel = playbackViewModel,
                     onClose = onBackClick,
                     onOpenTracks = { showQueue = true },
+                    winder = winder,
                     spin = spin,
                     labelAlpha = artworkAlpha,
                     onLabelPositioned = onArtworkPositioned
@@ -684,8 +707,6 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
 
     // The play button is a rounded square while playing and a circle while paused
     val playCorner by animateDpAsState(if (isPlaying) 26.dp else 41.dp, label = "playCorner")
-    val sideColour = MaterialTheme.colorScheme.secondaryContainer
-    val onSideColour = MaterialTheme.colorScheme.onSecondaryContainer
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -693,15 +714,10 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
             .fillMaxWidth()
             .height(82.dp)
     ) {
-        PlayerButton(
-            iconRes = R.drawable.song_previous,
-            contentDescription = "Previous song",
+        SkipButton(
+            isBackwards = true,
             onClick = playbackViewModel::skipToPrevious,
             enabled = playbackViewModel.canSkip,
-            shape = CircleShape,
-            colour = sideColour,
-            contentColour = onSideColour,
-            iconSize = 28,
             modifier = Modifier.weight(1f)
         )
         PlayerButton(
@@ -722,16 +738,35 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
                 modifier = Modifier.size(32.dp)
             )
         }
-        PlayerButton(
-            iconRes = R.drawable.song_next,
-            contentDescription = "Next song",
+        SkipButton(
+            isBackwards = false,
             onClick = playbackViewModel::skipToNext,
             enabled = hasNext,
-            shape = CircleShape,
-            colour = sideColour,
-            contentColour = onSideColour,
-            iconSize = 28,
             modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SkipButton(isBackwards: Boolean, onClick: () -> Unit, enabled: Boolean, modifier: Modifier) {
+    val run = rememberStepMotion()
+    PlayerButton(
+        onClick = {
+            run.step()
+            onClick()
+        },
+        shape = CircleShape,
+        colour = MaterialTheme.colorScheme.secondaryContainer,
+        enabled = enabled,
+        modifier = modifier
+    ) {
+        RunningIcon(
+            run = SkipRun,
+            place = { run.value },
+            isBackwards = isBackwards,
+            contentDescription = if (isBackwards) "Previous song" else "Next song",
+            tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = if (enabled) 1f else 0.35f),
+            modifier = Modifier.size(28.dp)
         )
     }
 }
@@ -820,28 +855,6 @@ private fun ToggleButton(
         enabled = enabled,
         modifier = modifier.semantics { if (state != null) stateDescription = state }
     ) { icon(contentColour.copy(alpha = if (enabled) 1f else 0.35f), Modifier.size(23.dp)) }
-}
-
-@Composable
-private fun PlayerButton(
-    iconRes: Int,
-    contentDescription: String,
-    onClick: () -> Unit,
-    shape: Shape,
-    colour: Color,
-    contentColour: Color,
-    iconSize: Int,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    PlayerButton(onClick, shape, colour, modifier, enabled) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = contentDescription,
-            tint = contentColour.copy(alpha = if (enabled) 1f else 0.35f),
-            modifier = Modifier.size(iconSize.dp)
-        )
-    }
 }
 
 @Composable

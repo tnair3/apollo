@@ -76,7 +76,7 @@ internal fun PlayPauseIcon(
     }
 }
 
-private fun Modifier.describedAs(description: String?): Modifier =
+internal fun Modifier.describedAs(description: String?): Modifier =
     if (description == null) this else semantics { contentDescription = description }
 
 private fun DrawScope.drawIcon(icon: LineIcon, colour: Color, path: Path) {

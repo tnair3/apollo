@@ -476,15 +476,21 @@ internal fun MiniPlayer(
             }
 
             AnimatedVisibility(visible = !isVinyl) {
+                val run = rememberStepMotion()
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = hasNext, role = Role.Button, onClick = playbackViewModel::skipToNext)
+                        .clickable(enabled = hasNext, role = Role.Button) {
+                            run.step()
+                            playbackViewModel.skipToNext()
+                        }
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.song_next),
+                    RunningIcon(
+                        run = SkipRun,
+                        place = { run.value },
+                        isBackwards = false,
                         contentDescription = "Next song",
                         tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (hasNext) 1f else 0.35f),
                         modifier = Modifier.size(20.dp)
