@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -66,11 +65,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.SideDraft
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.model.VinylDraft
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.DashedButton
 import com.tejasnair.apollo.ui.components.LocalDockPadding
 import com.tejasnair.apollo.ui.components.PlayingBars
@@ -80,7 +79,6 @@ import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.growHeight
 import com.tejasnair.apollo.ui.components.growWidth
 import com.tejasnair.apollo.ui.components.leaving
-import com.tejasnair.apollo.ui.components.rememberCoverRequest
 import com.tejasnair.apollo.ui.theme.FavouritePink
 import kotlinx.coroutines.flow.drop
 
@@ -450,10 +448,9 @@ private fun VinylTrack(
                 }
             }
         }
-        AsyncImage(
-            model = rememberCoverRequest(song.songArtUri, QUARTER_COVER_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        CoverImage(
+            path = song.songArtUri,
+            loadSize = QUARTER_COVER_PX,
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(11.dp))

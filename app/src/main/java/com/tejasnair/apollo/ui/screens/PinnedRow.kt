@@ -23,13 +23,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.coverUri
 import com.tejasnair.apollo.ui.components.AlbumGridCorner
+import com.tejasnair.apollo.ui.components.COVER_PX
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.PlaylistCover
 import com.tejasnair.apollo.ui.components.PlaylistRowCorner
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
@@ -39,7 +39,6 @@ import com.tejasnair.apollo.ui.components.VinylSleeveCorner
 import com.tejasnair.apollo.ui.components.albumCoverKey
 import com.tejasnair.apollo.ui.components.playlistCoverKey
 import com.tejasnair.apollo.ui.components.rememberCoverFlight
-import com.tejasnair.apollo.ui.components.rememberCoverRequest
 import com.tejasnair.apollo.ui.components.vinylCoverKey
 import com.tejasnair.apollo.ui.viewmodel.PinnedItem
 
@@ -176,10 +175,9 @@ private fun PinnedCover(item: PinnedItem) {
 
 @Composable
 private fun CoverPicture(path: String?, modifier: Modifier) {
-    AsyncImage(
-        model = rememberCoverRequest(path),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
+    CoverImage(
+        path = path,
+        loadSize = COVER_PX,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
     )
 }

@@ -261,11 +261,11 @@ private fun Backlog(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.width(200.dp)
                 ) {
-                    StyledDropdownItem(R.drawable.add, "Files") {
+                    StyledDropdownItem(R.drawable.upload_file, "Files") {
                         showMenu = false
                         onChooseFiles()
                     }
-                    StyledDropdownItem(R.drawable.song_list, "Folder") {
+                    StyledDropdownItem(R.drawable.upload_folder, "Folder") {
                         showMenu = false
                         onChooseFolder()
                     }

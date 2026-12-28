@@ -7,13 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,12 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.AppTheme
 import com.tejasnair.apollo.ui.theme.LocalAppearance
@@ -199,22 +194,10 @@ private fun Cover(item: ContinueListening, index: Int) {
         .clip(RoundedCornerShape(20.dp))
     if (item.playlist != null) return PlaylistCover(item.playlist, modifier)
 
-    val cover = item.coverAt(index)
-    Box(contentAlignment = Alignment.Center, modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        if (cover == null) {
-            Icon(
-                painter = painterResource(if (item.sideName != null) R.drawable.vinyl_placeholder else R.drawable.album),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(36.dp)
-            )
-        } else {
-            AsyncImage(
-                model = rememberCoverRequest(cover),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
+    CoverImage(
+        path = item.coverAt(index),
+        loadSize = COVER_PX,
+        placeholder = if (item.sideName != null) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+    )
 }

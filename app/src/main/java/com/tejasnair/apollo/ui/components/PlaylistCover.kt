@@ -11,10 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.PlaylistSummary
 
@@ -29,15 +27,15 @@ fun PlaylistCover(summary: PlaylistSummary, modifier: Modifier = Modifier) {
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
         when {
-            ownCover != null -> CoverImage(ownCover, Modifier.fillMaxSize())
+            ownCover != null -> CoverImage(ownCover, Modifier.fillMaxSize(), loadSize = COVER_PX)
             covers.size >= 4 -> Column {
                 covers.take(4).chunked(2).forEach { pair ->
                     Row(modifier = Modifier.weight(1f)) {
-                        pair.forEach { cover -> CoverImage(cover, Modifier.weight(1f).fillMaxSize(), QUARTER_COVER_PX) }
+                        pair.forEach { cover -> CoverImage(cover, Modifier.weight(1f).fillMaxSize(), loadSize = QUARTER_COVER_PX) }
                     }
                 }
             }
-            covers.isNotEmpty() -> CoverImage(covers.first(), Modifier.fillMaxSize())
+            covers.isNotEmpty() -> CoverImage(covers.first(), Modifier.fillMaxSize(), loadSize = COVER_PX)
             else -> Icon(
                 painter = painterResource(R.drawable.song_list),
                 contentDescription = null,
@@ -46,14 +44,4 @@ fun PlaylistCover(summary: PlaylistSummary, modifier: Modifier = Modifier) {
             )
         }
     }
-}
-
-@Composable
-private fun CoverImage(path: String, modifier: Modifier, size: Int = COVER_PX) {
-    AsyncImage(
-        model = rememberCoverRequest(path, size),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-    )
 }

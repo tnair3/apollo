@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,7 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.screens.LabelFront
 import com.tejasnair.apollo.ui.screens.NowPlayingScreen
 import com.tejasnair.apollo.ui.theme.PlayerTheme
@@ -213,10 +212,9 @@ fun ExpandingPlayerBound(
                                     }
                                 }
                         ) {
-                            AsyncImage(
-                                model = playing.cover,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
+                            CoverImage(
+                                path = playing.cover,
+                                placeholder = if (isOnRecord) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {

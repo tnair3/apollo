@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,10 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.data.model.AlbumSummary
 import com.tejasnair.apollo.data.model.coverUri
 import com.tejasnair.apollo.ui.components.AlbumGridCorner
+import com.tejasnair.apollo.ui.components.COVER_PX
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.LocalAlbumPeek
 import com.tejasnair.apollo.ui.components.LocalDockPadding
 import com.tejasnair.apollo.ui.components.albumCoverKey
@@ -54,7 +54,6 @@ import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.coverGlows
 import com.tejasnair.apollo.ui.components.rememberCoverFlight
 import com.tejasnair.apollo.ui.components.rememberCoverGlows
-import com.tejasnair.apollo.ui.components.rememberCoverRequest
 import com.tejasnair.apollo.ui.navigation.openAlbum
 
 private val SidePadding = 20.dp
@@ -151,23 +150,19 @@ private fun AlbumCover(album: AlbumSummary, onOpen: () -> Unit) {
                 }
             }
     ) {
-        val cover = album.coverUri
-        if (cover != null) {
-            AsyncImage(
-                model = rememberCoverRequest(cover),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
+        CoverImage(album.coverUri, Modifier.fillMaxSize(), loadSize = COVER_PX)
+        // The grid has no other text, so this is the only way to tell which album it is
+        if (album.coverUri == null) {
             Text(
                 text = album.album,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                maxLines = 4,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(14.dp)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             )
         }
     }

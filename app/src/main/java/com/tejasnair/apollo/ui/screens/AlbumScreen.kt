@@ -17,15 +17,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.PinType
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.model.coverUri
 import com.tejasnair.apollo.ui.components.AlbumGridCorner
+import com.tejasnair.apollo.ui.components.COVER_PX
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.DeleteConfirmationDialog
 import com.tejasnair.apollo.ui.components.DiscHeader
 import com.tejasnair.apollo.ui.components.LocalDockPadding
@@ -38,7 +38,6 @@ import com.tejasnair.apollo.ui.components.albumCoverKey
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
-import com.tejasnair.apollo.ui.components.rememberCoverRequest
 import com.tejasnair.apollo.ui.navigation.openAlbum
 import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.theme.rememberArtworkSeed
@@ -119,10 +118,10 @@ fun AlbumScreen(
                             )
                         }
                     ) { modifier ->
-                        AsyncImage(
-                            model = rememberCoverRequest(cover),
+                        CoverImage(
+                            path = cover,
                             contentDescription = "Album cover",
-                            contentScale = ContentScale.Crop,
+                            loadSize = COVER_PX,
                             modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }

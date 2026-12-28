@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,8 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.data.model.Song
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.formatBytes
 import com.tejasnair.apollo.ui.components.formatTime
 import java.io.File
@@ -75,10 +74,8 @@ fun SongDetailsDialog(song: Song, onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.padding(top = 14.dp)
                 ) {
-                    AsyncImage(
-                        model = song.songArtUri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                    CoverImage(
+                        path = song.songArtUri,
                         modifier = Modifier
                             .size(76.dp)
                             .clip(RoundedCornerShape(20.dp))

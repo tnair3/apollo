@@ -1,5 +1,6 @@
 package com.tejasnair.apollo.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -74,7 +75,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -97,7 +97,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.theme.SongTheme
@@ -397,9 +396,10 @@ internal fun MiniPlayer(
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
-    val hasNext = playbackViewModel.canSkip &&
-            (playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL)
+    // A vinyl has no next button, as its songs can't be skipped
+    val isVinyl = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, !playbackViewModel.canSkip)
+    val hasNext = playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
+            playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL
 
     Column(
         modifier = modifier
@@ -407,7 +407,7 @@ internal fun MiniPlayer(
             .heightIn(min = 80.dp)
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 12.dp, end = if (isVinyl) 14.dp else 8.dp, top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
@@ -424,10 +424,9 @@ internal fun MiniPlayer(
                         )
                     }
             ) {
-                AsyncImage(
-                    model = playing?.cover,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                CoverImage(
+                    path = playing?.cover,
+                    placeholder = if (isVinyl) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
                     modifier = Modifier
                         .size(46.dp)
                         .then(if (onArtPositioned != null) Modifier.onGloballyPositioned { onArtPositioned(it.boundsInRoot()) } else Modifier)
@@ -476,19 +475,21 @@ internal fun MiniPlayer(
                 )
             }
 
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = hasNext, role = Role.Button, onClick = playbackViewModel::skipToNext)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.song_next),
-                    contentDescription = "Next song",
-                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (hasNext) 1f else 0.35f),
-                    modifier = Modifier.size(20.dp)
-                )
+            AnimatedVisibility(visible = !isVinyl) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = hasNext, role = Role.Button, onClick = playbackViewModel::skipToNext)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.song_next),
+                        contentDescription = "Next song",
+                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (hasNext) 1f else 0.35f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 

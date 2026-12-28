@@ -8,8 +8,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
@@ -61,7 +65,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -96,6 +99,7 @@ import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.FavouriteButton
 import com.tejasnair.apollo.ui.components.LoopAllIcon
 import com.tejasnair.apollo.ui.components.LoopOffIcon
@@ -171,6 +175,14 @@ private fun readSampleRate(filePath: String): Int? {
     }
 }
 
+/** The queue covers most of the way up in its first moments, so its glow has to be there early to be seen. */
+private const val GLOW_APPEAR_MILLIS = 140
+
+private const val GLOW_FADE_MILLIS = 350
+
+/** Gives the queue time to slide most of the way down before its glow starts to fade. */
+private const val GLOW_WAIT_MILLIS = 120
+
 /** The full player, or a turntable for a vinyl. The queue, or the vinyl's tracks, opens over it and comes back with back or its own back button. */
 @Composable
 fun NowPlayingScreen(
@@ -209,13 +221,23 @@ fun NowPlayingScreen(
         label = "playerOrQueue",
         modifier = Modifier.fillMaxSize()
     ) { isQueue ->
+        // The queue's glow reaches above it, so it appears as the queue leaves the bottom of the screen, and
+        // fades as the queue gets back there. Otherwise it would pop in and out at the bottom
+        val queueGlow by transition.animateFloat(
+            transitionSpec = {
+                if (targetState == EnterExitState.PostExit) tween(GLOW_FADE_MILLIS, delayMillis = GLOW_WAIT_MILLIS)
+                else tween(GLOW_APPEAR_MILLIS, easing = LinearOutSlowInEasing)
+            },
+            label = "queueGlow"
+        ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
+
         // Each page draws its own background, so nothing shows through while one slides over the other
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            PlayerBackdrop(artUri = cover)
+            PlayerBackdrop(artUri = cover, glow = { if (isQueue) queueGlow else 1f })
 
             if (isQueue && vinyl != null) {
                 SideTracksScreen(
@@ -271,12 +293,12 @@ private fun HideStatusBar() {
 
 /**
  * A blurred copy of the cover fading into the background. Blur needs Android 12, so older phones
- * get a glow in the song's colour instead.
+ * get a glow in the song's colour instead. [glow] is how much of either shows, from 0 to 1.
  */
 @Composable
-private fun PlayerBackdrop(artUri: String?) {
+private fun PlayerBackdrop(artUri: String?, glow: () -> Float) {
     val background = MaterialTheme.colorScheme.background
-    val glow = MaterialTheme.colorScheme.primary
+    val glowColour = MaterialTheme.colorScheme.primary
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         if (artUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -291,7 +313,7 @@ private fun PlayerBackdrop(artUri: String?) {
                     .offset(x = -maxWidth * 0.18f, y = -maxHeight * 0.07f)
                     .size(width = maxWidth * 1.36f, height = maxHeight * 0.73f)
                     .blur(64.dp, BlurredEdgeTreatment.Unbounded)
-                    .alpha(0.62f)
+                    .graphicsLayer { alpha = 0.62f * glow() }
             )
         } else {
             Box(
@@ -300,7 +322,7 @@ private fun PlayerBackdrop(artUri: String?) {
                     .drawBehind {
                         drawRect(
                             Brush.radialGradient(
-                                colors = listOf(glow.copy(alpha = 0.32f), Color.Transparent),
+                                colors = listOf(glowColour.copy(alpha = 0.32f * glow()), Color.Transparent),
                                 center = Offset(size.width / 2, size.height * 0.3f),
                                 radius = size.width
                             )
@@ -573,10 +595,8 @@ private fun ColumnScope.Artwork(
                 )
             }
     ) {
-        AsyncImage(
-            model = song?.songArtUri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        CoverImage(
+            path = song?.songArtUri,
             modifier = Modifier.fillMaxSize()
         )
         SkipIndicator(visible = showSkipBack, text = "-10s", alignment = Alignment.CenterStart)

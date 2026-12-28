@@ -117,10 +117,8 @@ fun SongSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        AsyncImage(
-                            model = song.songArtUri,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                        CoverImage(
+                            path = song.songArtUri,
                             modifier = Modifier
                                 .size(104.dp)
                                 .clip(RoundedCornerShape(24.dp))

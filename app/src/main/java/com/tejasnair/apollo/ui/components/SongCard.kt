@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.ui.theme.FavouritePink
@@ -74,10 +72,8 @@ fun SongCard(
             .padding(start = 9.dp, end = if (trailing == null) 14.dp else 2.dp)
             .padding(vertical = if (trailing == null) 9.dp else 0.dp)
     ) {
-        AsyncImage(
-            model = song.songArtUri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        CoverImage(
+            path = song.songArtUri,
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(lerp(12.dp, 24.dp, highlight)))

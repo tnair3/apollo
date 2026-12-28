@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,7 +59,7 @@ internal fun clockText(hour: Int, minute: Int, format: ClockFormat): String {
     }
 }
 
-/** The time and battery, as the player hides Android's own. It only listens for changes while it is on screen. */
+/** The time and battery in a pill, as the player hides Android's own. It only listens for changes while it is on screen. */
 @Composable
 internal fun PlayerStatus(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -91,7 +94,11 @@ internal fun PlayerStatus(modifier: Modifier = Modifier) {
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.clearAndSetSemantics { contentDescription = spoken }
+        modifier = modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)) // Like the round buttons beside it
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .clearAndSetSemantics { contentDescription = spoken }
     ) {
         Text(
             text = if (shownBattery == null) clock else "$clock • ${shownBattery.percent}%",

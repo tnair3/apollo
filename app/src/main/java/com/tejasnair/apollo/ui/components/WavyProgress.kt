@@ -38,7 +38,7 @@ import kotlin.math.sin
 
 private const val WAVE_MILLIS = 1400f
 
-/** A progress line that ripples while [isPlaying], and lies flat when paused. */
+/** A progress line that ripples back from its end while [isPlaying], and lies flat when paused. */
 @Composable
 fun WavyProgress(
     progress: () -> Float,
@@ -88,7 +88,7 @@ fun WavyProgress(
             )
         }
 
-        fun waveY(x: Float) = middle + waveAmplitude * sin(((x / wave - phase) * 2 * PI).toFloat())
+        fun waveY(x: Float) = middle + waveAmplitude * sin(((x / wave + phase) * 2 * PI).toFloat())
 
         path.rewind()
         path.moveTo(start, waveY(start))
