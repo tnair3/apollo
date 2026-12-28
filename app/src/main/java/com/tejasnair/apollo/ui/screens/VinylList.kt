@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -34,9 +36,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +62,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +82,7 @@ import com.tejasnair.apollo.ui.components.growWidth
 import com.tejasnair.apollo.ui.components.leaving
 import com.tejasnair.apollo.ui.components.rememberCoverRequest
 import com.tejasnair.apollo.ui.theme.FavouritePink
+import kotlinx.coroutines.flow.drop
 
 private val CardGap = 10.dp
 private val CardCorner = 28.dp
@@ -331,16 +337,7 @@ private fun SideTop(
             .padding(start = 20.dp, end = 12.dp, top = 11.dp, bottom = 8.dp)
     ) {
         if (edit.isEditing) {
-            BasicTextField(
-                value = name,
-                onValueChange = onRename,
-                singleLine = true,
-                textStyle = nameStyle,
-                cursorBrush = SolidColor(colours.primary),
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { contentDescription = "Side name" }
-            )
+            SideNameField(name, onRename, nameStyle, modifier = Modifier.weight(1f))
         } else {
             Text(
                 text = name,
@@ -512,6 +509,24 @@ private fun VinylTrack(
             }
         }
     }
+}
+
+@Composable
+private fun SideNameField(name: String, onRename: (String) -> Unit, style: TextStyle, modifier: Modifier) {
+    val text = remember { TextFieldState(name) }
+    val currentOnRename by rememberUpdatedState(onRename)
+    LaunchedEffect(text) {
+        // The first is the name it starts with
+        snapshotFlow { text.text.toString() }.drop(1).collect { currentOnRename(it) }
+    }
+
+    BasicTextField(
+        state = text,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = style,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier = modifier.semantics { contentDescription = "Side name" }
+    )
 }
 
 @Composable
