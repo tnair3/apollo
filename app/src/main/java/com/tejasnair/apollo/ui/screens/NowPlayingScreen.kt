@@ -83,7 +83,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -95,6 +94,7 @@ import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
+import com.tejasnair.apollo.ui.components.PlayerStatus
 import com.tejasnair.apollo.ui.components.SkipIndicator
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.WavySlider
@@ -373,10 +373,7 @@ private fun PlayerPage(
             SongDetailsDialog(song = song, onDismiss = { showDetails = false })
         }
 
-        TopRow(
-            title = song?.album.orEmpty(),
-            onClose = onClose
-        ) { choose ->
+        TopRow(onClose = onClose) { choose ->
             StyledDropdownItem(R.drawable.info, "Song details") { choose { showDetails = true } }
             StyledDropdownItem(R.drawable.options_delete, "Clear queue", tint = MaterialTheme.colorScheme.error) {
                 choose {
@@ -428,10 +425,9 @@ private fun PlayerPage(
 
 // Top
 
-/** Every item in [menu] closes it through its `choose`. */
+/** The time and battery between the player's buttons. Every item in [menu] closes it through its `choose`. */
 @Composable
 internal fun TopRow(
-    title: String,
     onClose: () -> Unit,
     menu: @Composable (choose: (action: () -> Unit) -> Unit) -> Unit
 ) {
@@ -440,17 +436,14 @@ internal fun TopRow(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         PlayerRoundButton(iconRes = R.drawable.chevron_down, contentDescription = "Close player", onClick = onClose)
 
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 12.dp)
-        )
+        ) {
+            PlayerStatus()
+        }
 
         Box {
             PlayerRoundButton(iconRes = R.drawable.options, contentDescription = "More options", onClick = { showMenu = true })

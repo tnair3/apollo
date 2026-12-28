@@ -37,6 +37,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
+/** How long the queue has to stay the same before it is saved, so dragging a song a long way saves it once. */
+private const val SAVE_DELAY_MILLIS = 300L
+
 private const val EXTRA_QUEUE_ENTRY_ID = "queueEntryId"
 
 /** A song taken out of the queue, kept so it can go back in the same place. */
@@ -131,6 +134,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     // Where the current queue came from, saved with it for continue listening
     private var queueSource = QueueSource.Library
+
+    private var saveJob: Job? = null
 
     private val sessions = PlaybackSessionRepository(
         MusicDatabase.getDatabase(application).playbackSessionDao()
@@ -459,7 +464,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val entries = songs.map { QueueEntry(it.songId) }
         if (isShuffleOn) originalOrder = originalOrder + entries.map { it.entryId }
         player.addMediaItems(songs.zip(entries) { song, entry -> song.toMediaItem(entry) })
-        updateQueue()
+        queueEdited()
     }
 
     fun addToNext(song: Song) {
@@ -475,7 +480,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
         val nextIndex = (player.currentMediaItemIndex + 1).coerceAtMost(player.mediaItemCount)
         player.addMediaItem(nextIndex, song.toMediaItem(entry))
-        updateQueue()
+        queueEdited()
     }
 
     /** Takes a song out of the queue. The song playing now cannot be removed. [undoRemove] puts it back. */
@@ -484,7 +489,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         if (!canSkip || index !in currentQueue.indices || index == currentQueueIndex) return
         removedSong = RemovedSong(player.getMediaItemAt(index), index)
         player.removeMediaItem(index)
-        updateQueue()
+        queueEdited()
     }
 
     fun undoRemove() {
@@ -492,7 +497,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val removed = removedSong ?: return
         removedSong = null
         player.addMediaItem(removed.index.coerceAtMost(player.mediaItemCount), removed.item.withFile())
-        updateQueue()
+        queueEdited()
     }
 
     fun forgetRemovedSong() {
@@ -502,7 +507,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         if (!canSkip || fromIndex !in currentQueue.indices || toIndex !in currentQueue.indices) return
         browser?.moveMediaItem(fromIndex, toIndex)
-        updateQueue()
+        queueEdited()
     }
 
     // Internal Helpers
@@ -535,7 +540,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             player.getMediaItemAt(places.getValue(entry.entryId)).withFile()
         }
         player.replaceMediaItems(changed.first, changed.last + 1, items)
-        updateQueue()
+        queueEdited()
     }
 
     private fun updateQueue() {
@@ -552,7 +557,17 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         playingSide = if (currentQueue.isEmpty()) null else player.currentMediaItem?.playingSide
     }
 
-    /** Saves the queue and position, for continue listening. Called on pause and song change. */
+    /** Shows a change to the queue, and saves it so Home's card has it too. */
+    private fun queueEdited() {
+        updateQueue()
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(SAVE_DELAY_MILLIS.milliseconds)
+            saveSession()
+        }
+    }
+
+    /** Saves the queue and position, for continue listening. Called on pause, song change and queue edits. */
     private fun saveSession() {
         val player = browser ?: return
         val session = sessionFor(

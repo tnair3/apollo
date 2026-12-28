@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import com.tejasnair.apollo.data.model.AppColours
 import com.tejasnair.apollo.data.model.AppTheme
 import com.tejasnair.apollo.data.model.Appearance
+import com.tejasnair.apollo.data.model.ClockFormat
 import com.tejasnair.apollo.data.model.PlayerColours
 import com.tejasnair.apollo.data.model.savedEnum
 
@@ -20,6 +21,7 @@ class SettingsRepository(private val context: Context) {
         val APP_COLOURS = stringPreferencesKey("app_colours")
         val PLAYER_COLOURS = stringPreferencesKey("player_colours")
         val THEME = stringPreferencesKey("theme")
+        val CLOCK_FORMAT = stringPreferencesKey("clock_format")
         val FEATURED_VINYL = stringPreferencesKey("featured_vinyl")
     }
 
@@ -28,7 +30,8 @@ class SettingsRepository(private val context: Context) {
         Appearance(
             appColours = savedEnum(preferences[PreferencesKeys.APP_COLOURS], defaults.appColours),
             playerColours = savedEnum(preferences[PreferencesKeys.PLAYER_COLOURS], defaults.playerColours),
-            theme = savedEnum(preferences[PreferencesKeys.THEME], defaults.theme)
+            theme = savedEnum(preferences[PreferencesKeys.THEME], defaults.theme),
+            clockFormat = savedEnum(preferences[PreferencesKeys.CLOCK_FORMAT], defaults.clockFormat)
         )
     }
 
@@ -52,5 +55,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setTheme(value: AppTheme) {
         context.dataStore.edit { it[PreferencesKeys.THEME] = value.name }
+    }
+
+    suspend fun setClockFormat(value: ClockFormat) {
+        context.dataStore.edit { it[PreferencesKeys.CLOCK_FORMAT] = value.name }
     }
 }

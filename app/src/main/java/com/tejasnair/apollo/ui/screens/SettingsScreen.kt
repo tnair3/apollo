@@ -47,6 +47,7 @@ import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.AppColours
 import com.tejasnair.apollo.data.model.AppTheme
 import com.tejasnair.apollo.data.model.Appearance
+import com.tejasnair.apollo.data.model.ClockFormat
 import com.tejasnair.apollo.data.model.PlayerColours
 import com.tejasnair.apollo.ui.components.PageHeader
 import com.tejasnair.apollo.ui.components.PillGroup
@@ -189,6 +190,19 @@ private fun AppearanceControls(appearance: Appearance, viewModel: SettingsViewMo
         description = when (appearance.theme) {
             AppTheme.DARK -> "Near-black with colour glows and filled cards"
             AppTheme.BLACK -> "Pure black with outlined cards and no glows"
+        }
+    )
+
+    Spacer(Modifier.height(22.dp))
+
+    AppearanceOption(
+        label = "Player clock",
+        options = listOf("24-hour", "12-hour"),
+        selectedIndex = appearance.clockFormat.ordinal,
+        onSelected = { viewModel.setClockFormat(ClockFormat.entries[it]) },
+        description = when (appearance.clockFormat) {
+            ClockFormat.HOURS_24 -> "Shows times like 14:05"
+            ClockFormat.HOURS_12 -> "Shows times like 2:05 pm"
         }
     )
 }

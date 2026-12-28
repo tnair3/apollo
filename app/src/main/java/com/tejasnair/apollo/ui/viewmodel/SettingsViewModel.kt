@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import com.tejasnair.apollo.data.model.AppColours
 import com.tejasnair.apollo.data.model.AppTheme
 import com.tejasnair.apollo.data.model.Appearance
+import com.tejasnair.apollo.data.model.ClockFormat
 import com.tejasnair.apollo.data.model.PlayerColours
 import com.tejasnair.apollo.data.repository.SettingsRepository
 
@@ -31,5 +32,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setTheme(value: AppTheme) {
         viewModelScope.launch { repository.setTheme(value) }
+    }
+
+    fun setClockFormat(value: ClockFormat) {
+        viewModelScope.launch { repository.setClockFormat(value) }
     }
 }

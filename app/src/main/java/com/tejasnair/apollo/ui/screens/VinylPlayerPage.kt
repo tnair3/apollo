@@ -145,7 +145,7 @@ internal fun VinylPlayerPage(
             .safeDrawingPadding()
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
     ) {
-        TopRow(title = summary.vinyl.title, onClose = onClose) { choose ->
+        TopRow(onClose = onClose) { choose ->
             StyledDropdownItem(R.drawable.options_delete, "Dismiss playback", tint = MaterialTheme.colorScheme.error) {
                 choose {
                     playbackViewModel.dismissQueue()
@@ -192,8 +192,8 @@ internal fun VinylPlayerPage(
 
         val song = songs.getOrNull(track)
         SideInfo(
-            place = if (hasFinished) "${summary.vinyl.title} · ${songs.size} of ${songs.size} played"
-            else "$sideName · track ${track + 1} of ${songs.size}",
+            vinylTitle = summary.vinyl.title,
+            place = if (hasFinished) "${songs.size} of ${songs.size} played" else "track ${track + 1} of ${songs.size}",
             title = if (hasFinished) "end of $sideName" else song?.title.orEmpty(),
             detail = when {
                 !hasFinished -> song?.artists.orEmpty()
@@ -225,16 +225,22 @@ internal fun VinylPlayerPage(
 }
 
 @Composable
-private fun SideInfo(place: String, title: String, detail: String, modifier: Modifier) {
+private fun SideInfo(vinylTitle: String, place: String, title: String, detail: String, modifier: Modifier) {
     val colours = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = place,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-            color = colours.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row {
+            val style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp)
+            // A long title is cut short rather than the place
+            Text(
+                text = vinylTitle,
+                style = style,
+                color = colours.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Text(text = " · $place", style = style, color = colours.primary, maxLines = 1)
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
