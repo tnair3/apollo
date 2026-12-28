@@ -1,0 +1,65 @@
+<!-- The app's notification icon with DEV under it, to tell Apollo Dev apart. The preview and debug builds each have a copy -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.24"
+        android:scaleY="0.24"
+        android:translateX="0"
+        android:translateY="-3.6">
+        <!-- Leaves a gap above the letters -->
+        <clip-path android:pathData="M0 0H100V67H0Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M28 51A22 22 0 0 1 72 51H65A15 15 0 0 0 35 51Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M39.5 51A10.5 10.5 0 0 1 60.5 51Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M31 56.5H69A3 3 0 0 1 69 62.5H31A3 3 0 0 1 31 56.5Z"/>
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M13.02 47.29A37 37 0 1 0 86.98 47.29"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M84.46 59.46C90.75 62.73 95.37 60.62 97.64 53.41C90.69 50.44 86.08 52.56 84.46 59.46Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M84.46 59.46C87.6 54.75 86.25 51.15 80.58 49.17C77.64 54.39 79 58 84.46 59.46Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M86.98 47.29C92.23 42.11 91.84 36.53 85.86 31.33C80.67 37.31 81.06 42.89 86.98 47.29Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M15.54 59.46C13.92 52.56 9.31 50.44 2.36 53.41C4.63 60.62 9.25 62.73 15.54 59.46Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M15.54 59.46C21 58 22.36 54.39 19.42 49.17C13.75 51.15 12.4 54.75 15.54 59.46Z"/>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M13.02 47.29C18.94 42.89 19.33 37.31 14.14 31.33C8.16 36.53 7.77 42.11 13.02 47.29Z"/>
+    </group>
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M2.4 14.8V21.2H4.47A2.53 2.53 0 0 0 7 18.67V17.33A2.53 2.53 0 0 0 4.47 14.8Z"/>
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13.83 14.8H9.6V21.2H13.83M9.6 18H13.28"/>
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.43 14.8L18.96 21.2L21.49 14.8"/>
+</vector>
