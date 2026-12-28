@@ -157,7 +157,7 @@ fun HomeScreen(
                 PinnedRow(
                     items = pinned,
                     onOpen = ::open,
-                    onMove = libraryViewModel::movePin,
+                    onReorder = libraryViewModel::reorderPins,
                     onUnpin = { with(it.pin) { libraryViewModel.togglePin(type, itemId, albumArtist) } }
                 )
             }

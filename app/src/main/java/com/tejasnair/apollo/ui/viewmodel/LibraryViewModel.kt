@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tejasnair.apollo.data.local.database.MusicDatabase
 import com.tejasnair.apollo.data.model.AlbumSummary
+import com.tejasnair.apollo.data.model.Pin
 import com.tejasnair.apollo.data.model.PinType
 import com.tejasnair.apollo.data.model.Playlist
 import com.tejasnair.apollo.data.model.PlaylistSummary
@@ -177,10 +178,9 @@ class LibraryViewModel(
         viewModelScope.launch { pinRepository.togglePin(type, itemId, albumArtist) }
     }
 
-    /** Moves a pin on Home from one place to another. */
-    fun movePin(from: Int, to: Int) {
-        val moved = movedPins(pinnedItems.value.map { it.pin }, from, to) ?: return
-        viewModelScope.launch { pinRepository.reorderPins(moved) }
+    /** Saves a new order for the pins on Home. */
+    fun reorderPins(pins: List<Pin>) {
+        viewModelScope.launch { pinRepository.reorderPins(pins) }
     }
 
     // --- ALBUMS ---

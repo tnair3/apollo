@@ -16,6 +16,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 
@@ -44,6 +45,8 @@ internal interface ListPlaces {
 /**
  * Keeps a dragged row under the finger. It only remembers where the finger is, and works out the rest
  * from where the list has put the row. So nothing the list does can leave the two out of step.
+ *
+ * It works the same for a list that goes across. The top is then the left, and the height is the width.
  */
 internal class RowDrag(private val list: ListPlaces, private val scale: Float = 1f) {
 
@@ -139,14 +142,18 @@ private class LazyListPlaces(private val state: LazyListState) : ListPlaces {
         state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
 }
 
-/** The edges are how much of the list is covered by something else. */
+/**
+ * The edges are how much of the list is covered by something else. The list scrolls while a row is held
+ * within [scrollFrom] of either end.
+ */
 @Composable
 internal fun rememberRowDrag(
     listState: LazyListState,
     mover: RowMover,
     scale: Float = 1f,
     topEdge: Float = 0f,
-    bottomEdge: Float = 0f
+    bottomEdge: Float = 0f,
+    scrollFrom: Dp = 72.dp
 ): RowDrag {
     val places = remember(listState) { LazyListPlaces(listState) }
     places.topEdge = topEdge
@@ -157,7 +164,7 @@ internal fun rememberRowDrag(
     val density = LocalDensity.current
     LaunchedEffect(drag, drag.key) {
         if (drag.key == null) return@LaunchedEffect
-        val edge = with(density) { 72.dp.toPx() }
+        val edge = with(density) { scrollFrom.toPx() }
         val speed = with(density) { 360.dp.toPx() } / 1_000 // For each millisecond
         var last = withFrameNanos { it }
         while (true) {
@@ -173,11 +180,11 @@ internal fun rememberRowDrag(
     return drag
 }
 
-/** Draws a dragged row under the finger, above the others. */
-internal fun Modifier.draggedBy(drag: RowDrag, key: Any): Modifier = this
+/** Draws a dragged row under the finger, above the others. [isSideways] is for a list that goes across. */
+internal fun Modifier.draggedBy(drag: RowDrag, key: Any, isSideways: Boolean = false): Modifier = this
     .zIndex(if (drag.isRaised(key)) 1f else 0f)
     .graphicsLayer {
-        translationY = drag.offsetOf(key)
+        if (isSideways) translationX = drag.offsetOf(key) else translationY = drag.offsetOf(key)
         scaleX = drag.scaleOf(key)
         scaleY = scaleX
     }
