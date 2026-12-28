@@ -104,7 +104,7 @@ private fun AlbumCover(album: AlbumSummary, onOpen: () -> Unit) {
     val currentOnOpen by rememberUpdatedState(onOpen)
 
     val flight = rememberCoverFlight(
-        key = albumCoverKey(album.album, album.albumArtists),
+        coverKey = albumCoverKey(album.album, album.albumArtists),
         corner = AlbumGridCorner,
         otherCorner = PageCoverCorner
     )

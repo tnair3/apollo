@@ -47,6 +47,13 @@ fun NavController.openAlbum(name: String, artist: String) {
     navigate("album/${Uri.encode(name)}/${Uri.encode(artist)}") { launchSingleTop = true }
 }
 
+/** The page that going back would lead to. */
+val NavController.previousRoute: String? get() = previousBackStackEntry?.destination?.route
+
+fun NavController.openPlaylist(playlistId: String) {
+    navigate("playlist/$playlistId") { launchSingleTop = true }
+}
+
 /** Opens the list of songs to add to a playlist. */
 fun NavController.openPlaylistPicker(playlistId: String) {
     navigate("playlist/$playlistId/add") { launchSingleTop = true }

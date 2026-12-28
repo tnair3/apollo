@@ -402,6 +402,7 @@ private fun VinylPage(
             primaryText = "Remove ${side.name}?",
             secondaryText = "Its ${countOf(side.songIds.size, "song")} will come off the vinyl, but stay in your library.",
             confirmLabel = "Remove",
+            path = "~/vinyls> edit",
             onConfirm = {
                 onChange(vinyl.withoutSide(side.sideId))
                 sideToRemove = null
@@ -412,6 +413,7 @@ private fun VinylPage(
 
     if (showDelete) {
         DeleteConfirmationDialog(
+            path = "~/vinyls> delete",
             primaryText = "Delete vinyl?",
             secondaryText = "\"${vinyl.title}\" can't be brought back. Its songs stay in your library.",
             onConfirm = {

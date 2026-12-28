@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,92 +50,49 @@ import com.tejasnair.apollo.data.model.Appearance
 import com.tejasnair.apollo.data.model.PlayerColours
 import com.tejasnair.apollo.ui.components.PageHeader
 import com.tejasnair.apollo.ui.components.PillGroup
-import com.tejasnair.apollo.ui.components.ShowHelpMessage
 import com.tejasnair.apollo.ui.components.formatBytes
 import com.tejasnair.apollo.ui.theme.LocalAppearance
 import com.tejasnair.apollo.ui.theme.ThemedScreen
 import com.tejasnair.apollo.ui.theme.isWallpaperColourSupported
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
+import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.apollo.ui.viewmodel.SettingsViewModel
 
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     libraryViewModel: LibraryViewModel,
-    navController: NavController,
+    playbackViewModel: PlaybackViewModel,
+    navController: NavController
 ) {
-
     val context = LocalContext.current
-    val packageInfo = context.packageManager
-        .getPackageInfo(context.packageName, 0)
 
-    // State to manage the visibility of the two warning dialogs
-    var showFirstWarning by remember { mutableStateOf(value = false) }
-    var showFinalWarning by remember { mutableStateOf(value = false) }
-    var showUpcomingFeatures by remember { mutableStateOf(value = false) }
+    var showClear by remember { mutableStateOf(false) }
+    var showVersion by remember { mutableStateOf(false) }
+    var showUpcoming by remember { mutableStateOf(false) }
 
-    LaunchedEffect(key1 = Unit) {
-        libraryViewModel.loadLibrarySize()
-    }
+    LaunchedEffect(Unit) { libraryViewModel.loadLibrarySize() }
     val librarySize = libraryViewModel.librarySize
-
-    // Warning dialogues
-    if (showFirstWarning) {
-        AlertDialog(
-            onDismissRequest = { showFirstWarning = false },
-            title = { Text("Clear Library?") },
-            text = { Text("This will remove all indexed media from your local database. Do you want to proceed?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showFirstWarning = false
-                    showFinalWarning = true
-                }) {
-                    Text(
-                        text = "Continue",
-                        color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFirstWarning = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showFinalWarning) {
-        AlertDialog(
-            onDismissRequest = { showFinalWarning = false },
-            title = { Text("Final Warning") },
-            text = { Text("This action is permanent and cannot be undone. Are you absolutely sure?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showFinalWarning = false
-                    libraryViewModel.clearLibrary()
-                }) {
-                    Text(
-                        text = "Clear Everything",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFinalWarning = false }) {
-                    Text("Go Back")
-                }
-            }
-        )
-    }
-
-    if (showUpcomingFeatures) {
-        ShowHelpMessage(
-            title = "Settings",
-            onDismiss = { showUpcomingFeatures = false }
-        )
-    }
 
     val appearance = viewModel.appearance.collectAsState().value ?: Appearance()
     val songCount = libraryViewModel.allSongs.collectAsState().value.size
+
+    if (showClear) {
+        ClearLibraryDialog(
+            songCount = songCount,
+            librarySize = librarySize,
+            onClear = {
+                showClear = false
+                // The queue would be left with songs that are gone, and nothing to bring back
+                playbackViewModel.dismissQueue()
+                playbackViewModel.forgetDismissedQueue()
+                libraryViewModel.clearLibrary()
+            },
+            onDismiss = { showClear = false }
+        )
+    }
+    if (showVersion) VersionDialog(onDismiss = { showVersion = false })
+    if (showUpcoming) UpcomingDialog(onDismiss = { showUpcoming = false })
 
     ThemedScreen {
         Column(
@@ -163,22 +118,23 @@ fun SettingsScreen(
                 LinkRow(
                     label = "Clear library",
                     colour = MaterialTheme.colorScheme.error,
-                    onClick = { showFirstWarning = true }
+                    enabled = songCount > 0,
+                    onClick = { showClear = true }
                 )
             }
 
             SettingsSection(title = "about") {
-                InfoRow(label = "Version", value = packageInfo.versionName ?: "")
-                InfoRow(label = "Build", value = "${BuildConfig.BUILD_TYPE} ${BuildConfig.BUILD_DATE}")
-                LinkRow(label = "Upcoming features", onClick = { showUpcomingFeatures = true })
+                InfoRow(label = "Version", value = BuildConfig.VERSION_NAME, onClick = { showVersion = true })
+                LinkRow(label = "What's coming next", onClick = { showUpcoming = true })
                 LinkRow(
                     label = "Third-party licences",
                     onClick = { context.startActivity(Intent(context, OssLicensesMenuActivity::class.java)) }
                 )
                 LinkRow(
                     label = "GitHub",
+                    detail = "tnair3",
                     onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/tnair3/".toUri()))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/tnair3/apollo".toUri()))
                     }
                 )
             }
@@ -289,11 +245,12 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+internal fun InfoRow(label: String, value: String, onClick: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp),
+            .heightIn(min = if (onClick == null) 40.dp else 48.dp)
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -310,25 +267,37 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
+/** A row that opens something. [detail] goes next to the label, in grey. */
 @Composable
 private fun LinkRow(
     label: String,
     onClick: () -> Unit,
-    colour: Color = MaterialTheme.colorScheme.onBackground
+    detail: String? = null,
+    colour: Color = MaterialTheme.colorScheme.onBackground,
+    enabled: Boolean = true
 ) {
+    val shownColour = if (enabled) colour else colour.copy(alpha = 0.4f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = colour)
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = shownColour)
+        if (detail != null) {
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.weight(1f))
         Icon(
             painter = painterResource(R.drawable.chevron_right),
             contentDescription = null,
-            tint = colour,
+            tint = shownColour,
             modifier = Modifier.size(18.dp)
         )
     }

@@ -16,6 +16,13 @@ interface PlaybackSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveSession(session: PlaybackSession)
 
+    // Does nothing if a queue without this song has been saved in the meantime
+    @Query("""
+        UPDATE playbackSession SET queueIndex = :index, songId = :songId, positionMs = :positionMs, dateUpdated = :now
+        WHERE ',' || queueSongIds || ',' LIKE '%,' || :songId || ',%'
+    """)
+    suspend fun updatePlace(index: Int, songId: String, positionMs: Long, now: Long)
+
     @Query("DELETE FROM playbackSession")
     suspend fun clearSession()
 }

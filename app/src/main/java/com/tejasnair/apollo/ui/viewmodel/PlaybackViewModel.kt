@@ -25,11 +25,13 @@ import com.tejasnair.apollo.data.local.files.PlaybackService
 import com.tejasnair.apollo.data.local.files.PlayingSide
 import com.tejasnair.apollo.data.local.files.playingSide
 import com.tejasnair.apollo.data.local.files.putPlayingSide
+import com.tejasnair.apollo.data.model.PlaybackSource
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.repository.PlaybackSessionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
@@ -200,7 +202,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         repeatMode = player.repeatMode
         hasFinished = player.playbackState == Player.STATE_ENDED
         updateQueue()
-        playingSide?.let { queueSource = QueueSource.vinyl(it.vinylId, it.sideId) }
+        val side = playingSide
+        if (side != null) queueSource = QueueSource.vinyl(side.vinylId, side.sideId)
+        else restoreSource()
+    }
+
+    // The player doesn't know which album or playlist it is playing, but that was saved with the queue
+    private fun restoreSource() {
+        val before = queueSource
+        viewModelScope.launch {
+            val saved = sessions.session.first() ?: return@launch
+            if (queueSource === before && saved.source != PlaybackSource.VINYL) {
+                queueSource = QueueSource(saved.source, saved.sourceId, saved.sourceArtist)
+            }
+        }
     }
 
     // Core Playback Controls
@@ -212,6 +227,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         source: QueueSource = QueueSource.Library,
         positionMs: Long = 0L
     ) {
+        val songs = if (playlist.isNullOrEmpty()) listOf(selectedSong) else playlist
+        val startIndex = songs.indexOfFirst { it.songId == selectedSong.songId }.coerceAtLeast(0)
+        continueQueue(songs, startIndex, positionMs, source)
+    }
+
+    /** Plays [songs] from [positionMs] into the one at [index]. */
+    fun continueQueue(songs: List<Song>, index: Int, positionMs: Long, source: QueueSource) {
+        val firstSong = songs.getOrNull(index) ?: return
         cancelFlip()
         // Always reset shuffle when starting a new queue
         isShuffleOn = false
@@ -222,16 +245,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         removedSong = null
         queueSource = source
 
-        currentSongId = selectedSong.songId
+        currentSongId = firstSong.songId
 
         val player = browser ?: return
         // Before the songs, as it can't be changed once a vinyl is in the queue
         repeatMode = Player.REPEAT_MODE_OFF
         player.repeatMode = repeatMode
 
-        val songs = if (playlist.isNullOrEmpty()) listOf(selectedSong) else playlist
-        val startIndex = songs.indexOfFirst { it.songId == selectedSong.songId }.coerceAtLeast(0)
-        player.setMediaItems(songs.map { it.toMediaItem(side = source.side) }, startIndex, positionMs)
+        player.setMediaItems(songs.map { it.toMediaItem(side = source.side) }, index, positionMs)
         player.prepare()
         player.play()
     }
@@ -295,6 +316,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Stops playback and clears the queue. [undoDismiss] can bring it back. */
     fun dismissQueue() {
         cancelFlip()
+        saveSession()
         removedSong = null
         val player = browser
         if (player != null && player.mediaItemCount > 0) {

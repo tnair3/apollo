@@ -36,6 +36,7 @@ import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.playlistCoverKey
 import com.tejasnair.apollo.ui.components.rememberCoverFlight
+import com.tejasnair.apollo.ui.navigation.openPlaylist
 
 /** The library's playlists tab. */
 @Composable
@@ -55,7 +56,7 @@ fun PlaylistsTab(
         items(playlists) { summary ->
             PlaylistCard(
                 summary = summary,
-                onClick = { navController.navigate("playlist/${summary.playlist.playlistId}") }
+                onClick = { navController.openPlaylist(summary.playlist.playlistId) }
             )
         }
     }
@@ -65,7 +66,7 @@ fun PlaylistsTab(
 private fun PlaylistCard(summary: PlaylistSummary, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     val flight = rememberCoverFlight(
-        key = playlistCoverKey(summary.playlist.playlistId),
+        coverKey = playlistCoverKey(summary.playlist.playlistId),
         corner = PlaylistRowCorner,
         otherCorner = PageCoverCorner
     )

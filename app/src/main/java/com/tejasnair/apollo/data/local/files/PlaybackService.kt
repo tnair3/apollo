@@ -9,6 +9,7 @@ import androidx.annotation.OptIn
 // 2. Media3
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -20,6 +21,7 @@ import androidx.media3.session.MediaSessionService
 import com.tejasnair.apollo.MainActivity
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.local.database.MusicDatabase
+import com.tejasnair.apollo.data.repository.PlaybackSessionRepository
 import com.tejasnair.apollo.data.repository.VinylRepository
 
 // 4. Coroutines
@@ -35,6 +37,10 @@ class PlaybackService : MediaSessionService() {
 
     private val vinyls by lazy {
         VinylRepository(MusicDatabase.getDatabase(applicationContext).vinylDao(), applicationContext)
+    }
+
+    private val sessions by lazy {
+        PlaybackSessionRepository(MusicDatabase.getDatabase(applicationContext).playbackSessionDao())
     }
 
     // Not cancelled with the service, so the last place is still saved when the app is closed
@@ -88,9 +94,25 @@ class PlaybackService : MediaSessionService() {
             onFinished = { side -> saveInOrder { vinyls.finishSide(side.vinylId, side.sideId) } }
         ))
 
+        // For continue listening. The app saves the queue, but may be closed while this carries on
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = savePlace(player)
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) savePlace(player)
+            }
+        })
+
         mediaSession = MediaSession.Builder(this, SidePlayer(player))
             .setSessionActivity(pendingIntent)
             .build()
+    }
+
+    private fun savePlace(player: Player) {
+        val songId = player.currentMediaItem?.mediaId ?: return
+        val index = player.currentMediaItemIndex
+        val positionMs = player.currentPosition
+        saveInOrder { sessions.updatePlace(index, songId, positionMs) }
     }
 
     override fun onDestroy() {

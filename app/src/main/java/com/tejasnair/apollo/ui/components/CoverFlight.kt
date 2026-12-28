@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tejasnair.apollo.ui.navigation.BACK_DELAY_MILLIS
+import com.tejasnair.apollo.ui.navigation.BottomTab
 
 // Opening an album, playlist or vinyl moves its cover from the library to the top of its page, and closing
 // it moves the cover back. The two covers are matched by their key.
@@ -38,6 +39,7 @@ private const val FLIGHT_MILLIS = 440
 
 private val LocalFlights = staticCompositionLocalOf<Flights?> { null }
 private val LocalFlightPage = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
+private val LocalFlightStart = staticCompositionLocalOf { "" }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val FlightPath = BoundsTransform { from, to -> flightTiming(isGoingBack = from.width > to.width) }
@@ -65,10 +67,17 @@ fun CoverFlights(vararg values: ProvidedValue<*>, content: @Composable () -> Uni
     }
 }
 
-/** Goes around one page whose covers can move to or from another. */
+/**
+ * Goes around one page whose covers can move to or from another. [start] is the route its covers set off
+ * from. Something pinned is on both Home and the library, and shouldn't move when only the tab changes.
+ */
 @Composable
-fun AnimatedVisibilityScope.CoverFlightPage(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalFlightPage provides this, content = content)
+fun AnimatedVisibilityScope.CoverFlightPage(start: String? = null, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalFlightPage provides this,
+        LocalFlightStart provides if (start == BottomTab.HOME.route) "home/" else "",
+        content = content
+    )
 }
 
 /** Whether this page is still arriving, so it can leave work that isn't on screen until afterwards. */
@@ -84,10 +93,11 @@ class CoverFlight(val modifier: Modifier, val corner: Dp)
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun rememberCoverFlight(key: String, corner: Dp, otherCorner: Dp, isOpened: Boolean = false): CoverFlight {
+fun rememberCoverFlight(coverKey: String, corner: Dp, otherCorner: Dp, isOpened: Boolean = false): CoverFlight {
     val flights = LocalFlights.current
     val page = LocalFlightPage.current
     if (flights == null || page == null) return CoverFlight(Modifier, corner)
+    val key = LocalFlightStart.current + coverKey
     if (isOpened) SideEffect { flights.openedKey = key }
 
     // Only the cover that is moving changes its corners, not the rest of the library

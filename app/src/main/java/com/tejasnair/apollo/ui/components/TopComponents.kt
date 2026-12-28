@@ -18,9 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.*
 import androidx.compose.material3.Icon
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.navigation.NavController
 import com.tejasnair.apollo.R
 
@@ -87,7 +84,7 @@ fun StandardUIBar(
             modifier = Modifier.align(Alignment.Center)
         )
 
-        if (title == "Recordings" || title == "Settings") {
+        if (title == "Recordings") {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -113,35 +110,17 @@ fun ShowHelpMessage(
     title: String,
     onDismiss: () -> Unit
 ) {
-    val rawBodyText = when (title) {
+    val body = when (title) {
         "Recordings" -> "This is where your recordings will appear. You can record audio directly in the app and it will be saved here for playback. Placeholder text — replace with your own description."
-        "Settings" -> "v1.0-alpha3\nFull Aesthetic Overhaul\nBetter implementation of Playlists and Vinyls\nBetter upload screen\n\nv1.0-alpha4\nRecording and Audio Trimming\nLibrary Export\nFurther Aesthetic Customisation"
         else -> "Help is not available for this screen."
     }
 
-    val annotatedBodyText = buildAnnotatedString {
-        append(rawBodyText)
-
-        if (title == "Settings") {
-            val versionRegex = Regex("""v\d+\.\d+-\w+|Planned""")
-            versionRegex.findAll(rawBodyText).forEach { matchResult ->
-                addStyle(
-                    style = SpanStyle(textDecoration = TextDecoration.Underline),
-                    start = matchResult.range.first,
-                    end = matchResult.range.last + 1
-                )
-            }
-        }
-    }
-
-    val heading = if (title == "Settings") "Upcoming Features" else title
-
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(heading) },
+        title = { Text(title) },
         text = {
             Text(
-                text = annotatedBodyText,
+                text = body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

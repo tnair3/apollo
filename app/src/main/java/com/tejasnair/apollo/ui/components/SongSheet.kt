@@ -58,8 +58,8 @@ fun SongSheet(
 
     if (showDeleteDialog) {
         DeleteConfirmationDialog(
-            primaryText = "Delete Song",
-            secondaryText = "Are you sure you want to remove \"${song.title}\" from your library?",
+            primaryText = "Delete song?",
+            secondaryText = "This deletes \"${song.title}\" from the app, along with its audio, and can't be undone.",
             onConfirm = {
                 showDeleteDialog = false
                 onDelete(song)

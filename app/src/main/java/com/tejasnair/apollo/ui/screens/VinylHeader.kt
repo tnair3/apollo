@@ -111,7 +111,7 @@ private fun MovingSleeve(vinyl: VinylDraft, pageWidth: Dp, edit: EditProgress, o
     val colours = MaterialTheme.colorScheme
     val progress = edit.value()
     val flight = rememberCoverFlight(
-        key = vinylCoverKey(vinyl.vinylId),
+        coverKey = vinylCoverKey(vinyl.vinylId),
         corner = VinylPageCorner,
         otherCorner = VinylSleeveCorner,
         isOpened = true

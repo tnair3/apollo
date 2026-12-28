@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tejasnair.apollo.data.model.AppTheme
 import kotlin.math.hypot
@@ -28,8 +29,8 @@ internal fun ScreenBackdrop() {
     )
 }
 
-/** Draws a soft glow from the top left, and dots that fade out from the top right. */
-internal fun Modifier.glowAndDots(colour: Color, showGlow: Boolean): Modifier = drawWithCache {
+/** Draws a soft glow from the top left, and dots that fade out from the top right, [reach] away. */
+internal fun Modifier.glowAndDots(colour: Color, showGlow: Boolean, reach: Dp = 290.dp): Modifier = drawWithCache {
     val glow = Brush.radialGradient(
         0f to colour.copy(alpha = 0.26f),
         0.5f to colour.copy(alpha = 0.09f),
@@ -40,17 +41,17 @@ internal fun Modifier.glowAndDots(colour: Color, showGlow: Boolean): Modifier = 
 
     val spacing = 18.dp.toPx()
     val dotRadius = 1.dp.toPx()
-    val reach = 290.dp.toPx()
+    val reachPx = reach.toPx()
     val width = size.width
     val height = size.height
 
     // Each dot's position with its opacity
     val dots = buildList {
         var x = width - spacing / 2
-        while (x > width - reach && x > 0f) {
+        while (x > width - reachPx && x > 0f) {
             var y = spacing / 2
-            while (y < reach && y < height) {
-                val alpha = 0.6f * (1f - hypot(width - x, y) / reach)
+            while (y < reachPx && y < height) {
+                val alpha = 0.6f * (1f - hypot(width - x, y) / reachPx)
                 if (alpha > 0.02f) add(Offset(x, y) to alpha)
                 y += spacing
             }

@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tejasnair.apollo.data.local.database.MusicDatabase
 import com.tejasnair.apollo.data.model.AlbumSummary
 import com.tejasnair.apollo.data.model.PinType
 import com.tejasnair.apollo.data.model.Playlist
@@ -19,6 +20,7 @@ import com.tejasnair.apollo.data.model.SongToPlaylist
 import com.tejasnair.apollo.data.model.VinylDraft
 import com.tejasnair.apollo.data.model.VinylSummary
 import com.tejasnair.apollo.data.repository.PinRepository
+import com.tejasnair.apollo.data.repository.PlaybackSessionRepository
 import com.tejasnair.apollo.data.repository.PlaylistRepository
 import com.tejasnair.apollo.data.repository.SettingsRepository
 import com.tejasnair.apollo.data.repository.SongRepository
@@ -52,8 +54,16 @@ class LibraryViewModel(
 
     // Kept up to date all the time, so a tab opens with its songs instead of flashing its empty page first
 
-    val allSongs: StateFlow<List<Song>> = songRepository.allSongs
+    // Null until they have loaded
+    private val loadedSongs: StateFlow<List<Song>?> = songRepository.allSongs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val allSongs: StateFlow<List<Song>> = loadedSongs.map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Whether there are no songs at all. False while they are loading, so nothing says so too early. */
+    val isLibraryEmpty: StateFlow<Boolean> = loadedSongs.map { it != null && it.isEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val favouriteSongs: StateFlow<List<Song>> = songRepository.favouriteSongs
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -76,6 +86,22 @@ class LibraryViewModel(
     val featuredVinyl: StateFlow<VinylSummary?> =
         combine(vinylSummaries, settings.featuredVinylId) { vinyls, id -> vinyls.find { it.vinyl.vinylId == id } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** What was played last, or null when there is nothing to continue. */
+    val continueListening: StateFlow<ContinueListening?> = combine(
+        PlaybackSessionRepository(MusicDatabase.getDatabase(application).playbackSessionDao()).session,
+        allSongs,
+        playlistSummaries,
+        vinylSummaries
+    ) { session, songs, playlists, vinyls -> continueListening(session, songs, playlists, vinyls) }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val pinnedItems: StateFlow<List<PinnedItem>> =
+        combine(pinRepository.pins, allSongs, albums, playlistSummaries, vinylSummaries) { pins, songs, albums, playlists, vinyls ->
+            pinnedItems(pins, songs, albums, playlists, vinyls)
+        }.inBackground()
+
+    val recentSongs: StateFlow<List<Song>> = allSongs.map { recentlyAdded(it) }.inBackground()
 
     // --- LIBRARY TABS ---
 
@@ -133,6 +159,12 @@ class LibraryViewModel(
 
     fun togglePin(type: PinType, itemId: String, albumArtist: String = "") {
         viewModelScope.launch { pinRepository.togglePin(type, itemId, albumArtist) }
+    }
+
+    /** Moves a pin on Home from one place to another. */
+    fun movePin(from: Int, to: Int) {
+        val moved = movedPins(pinnedItems.value.map { it.pin }, from, to) ?: return
+        viewModelScope.launch { pinRepository.reorderPins(moved) }
     }
 
     // --- ALBUMS ---
