@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="app_background">#FF09090B</color>
+
+    <!-- The app icon. Dev builds have their own colours for it -->
     <color name="launcher_background">#FF120E1A</color>
+    <color name="logo_main">#FF9874D3</color>
+    <color name="logo_bright">#FFDCCBF7</color>
+    <color name="logo_dim">#FF573C86</color>
 </resources>

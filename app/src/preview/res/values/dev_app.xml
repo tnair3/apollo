@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Makes dev builds look different from the released app. The debug and preview folders each need a copy -->
+<resources>
+    <string name="app_name">Apollo Dev</string>
+    <color name="launcher_background">#FFFFFFFF</color>
+    <color name="logo_main">#FF8B8B95</color>
+    <color name="logo_bright">#FF4A4A53</color>
+    <color name="logo_dim">#FFCFCFD6</color>
+</resources>
