@@ -15,10 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.tejasnair.apollo.BuildConfig
+import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.components.DeleteConfirmationDialog
 import com.tejasnair.apollo.ui.components.DialogCard
 import com.tejasnair.apollo.ui.components.countOf
@@ -62,7 +64,7 @@ private val upcoming = listOf(
 /** Which build of the app this is, for telling builds apart and reporting problems. */
 @Composable
 internal fun VersionDialog(onDismiss: () -> Unit) {
-    DialogCard(path = "~/settings> version", title = "Apollo", onDismiss = onDismiss) {
+    DialogCard(path = "~/settings> version", title = stringResource(R.string.app_name), onDismiss = onDismiss) {
         Column(modifier = Modifier.padding(top = 12.dp)) {
             InfoRow(label = "Version", value = BuildConfig.VERSION_NAME)
             InfoRow(label = "Build number", value = "${BuildConfig.VERSION_CODE}")

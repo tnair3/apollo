@@ -1,6 +1,7 @@
 # Build output
 build/
 captures/
+app/release
 
 # Built artifacts
 *.apk
@@ -49,6 +50,12 @@ kotlin-error-*.log
 **/generated/source/kapt/
 **/generated/source/kaptKotlin/
 .kapt_stubs/
+
+
+# Signing keys and their passwords
+*.jks
+*.keystore
+keystore.properties
 
 
 # Local machine configuration  (contains absolute paths / SDK location)

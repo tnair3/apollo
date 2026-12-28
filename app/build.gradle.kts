@@ -21,8 +21,8 @@ android {
         applicationId = "com.tejasnair.apollo"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0-alpha2"
+        versionCode = 2
+        versionName = "1.0-alpha3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -36,13 +36,17 @@ android {
             )
             buildConfigField("String", "BUILD_DATE", "\"${SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())}\"")
         }
-        
+
         create("preview") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
             signingConfig = signingConfigs.getByName("debug")
         }
 
         debug {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
             buildConfigField("String", "BUILD_DATE", "\"${SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())}\"")
         }
     }
