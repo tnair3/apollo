@@ -437,7 +437,7 @@ internal fun MiniPlayer(
                     placeholder = if (isVinyl) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
                     modifier = Modifier
                         .size(46.dp)
-                        .then(if (onArtPositioned != null) Modifier.onGloballyPositioned { onArtPositioned(it.boundsInRoot()) } else Modifier)
+                        .then(if (onArtPositioned != null) Modifier.onGloballyPositioned { onArtPositioned(it.placeInRoot()) } else Modifier)
                         .then(if (landing != null) Modifier.onGloballyPositioned { landing.art = it } else Modifier)
                         .graphicsLayer {
                             alpha = if (showArt && landing?.isAwaitingCover != true) 1f else 0f

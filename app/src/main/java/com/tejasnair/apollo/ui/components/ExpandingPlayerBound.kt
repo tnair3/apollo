@@ -242,7 +242,8 @@ fun ExpandingPlayerBound(
                 }
 
                 val large = artInPlayer
-                if (sheet == null && playing != null && miniArt != null && large != null) {
+                val hasMiniArt = miniArt != null && miniArt.width > 0f && miniArt.height > 0f
+                if (state.isShown && sheet == null && playing != null && hasMiniArt && large != null) {
                     FlyingCover(
                         state = state,
                         cover = playing.cover,

@@ -183,6 +183,15 @@ class PlayerSheetTest {
     }
 
     @Test
+    fun cover_neverGetsSmallerThanTheMiniPlayers() {
+        val small = Rect(20f, 2000f, 120f, 2100f)
+        val large = Rect(60f, 200f, 1020f, 1160f)
+        val flungShut = coverPlace(lift = -0.1f, bloom = -0.3f, small, large)
+        assertEquals(100f, flungShut.width, 0.01f)
+        assertEquals(100f, flungShut.height, 0.01f)
+    }
+
+    @Test
     fun songSheet_bringsInTheBackgroundThenTheDetails() {
         assertEquals(0f, pageFade(0f), 0f)
         assertEquals(1f, pageFade(0.6f), 0.0001f)

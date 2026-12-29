@@ -147,12 +147,14 @@ internal const val OPEN_SPLIT = 0.08f
 /**
  * The cover's place on its way between two others. [lift] is how far up it is, and [bloom] how far it has
  * grown. They are apart so that it lifts off first and then opens out, instead of being stretched in a
- * straight line. It goes across as it grows, which keeps it off the edge of the screen.
+ * straight line. It goes across as it grows, which keeps it off the edge of the screen. A fast swipe can
+ * send [bloom] below 0, but the cover never gets smaller than [from].
  */
 internal fun coverPlace(lift: Float, bloom: Float, from: Rect, to: Rect): Rect {
-    val width = between(from.width, to.width, bloom)
-    val height = between(from.height, to.height, bloom)
-    val left = between(from.center.x, to.center.x, bloom) - width / 2
+    val grown = bloom.coerceAtLeast(0f)
+    val width = between(from.width, to.width, grown)
+    val height = between(from.height, to.height, grown)
+    val left = between(from.center.x, to.center.x, grown) - width / 2
     val top = between(from.center.y, to.center.y, lift) - height / 2
     return Rect(left, top, left + width, top + height)
 }
