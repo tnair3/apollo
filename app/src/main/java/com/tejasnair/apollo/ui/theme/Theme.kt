@@ -100,11 +100,11 @@ internal fun FavouritesTheme(content: @Composable () -> Unit) {
 internal fun currentSongColours(): ColorScheme =
     rememberSeedScheme(LocalSongSeed.current, LocalAppearance.current.theme == AppTheme.BLACK, tinted = true)
 
-/** Follows the player colours setting: the current song, or the same colours as the app. */
+/** Follows the player colours setting: the current song, or [seed], or the same colours as the app. */
 @Composable
-internal fun PlayerTheme(content: @Composable () -> Unit) {
+internal fun PlayerTheme(seed: Int? = null, content: @Composable () -> Unit) {
     if (LocalAppearance.current.playerColours == PlayerColours.REACTIVE) {
-        SongTheme(content = content)
+        SongTheme(seed = seed ?: LocalSongSeed.current, content = content)
     } else {
         content()
     }

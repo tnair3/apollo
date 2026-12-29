@@ -407,7 +407,7 @@ internal fun MiniPlayer(
     // A vinyl has no next button, as its songs can't be skipped
     val isVinyl = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, !playbackViewModel.canSkip)
     val hasNext = playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-            playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL
+            playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL || playbackViewModel.hasMoreToCome
 
     Column(
         modifier = modifier

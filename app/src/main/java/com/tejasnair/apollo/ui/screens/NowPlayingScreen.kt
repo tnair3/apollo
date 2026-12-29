@@ -116,6 +116,7 @@ import com.tejasnair.apollo.ui.components.WavySlider
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
 import com.tejasnair.apollo.ui.components.rememberStepMotion
+import com.tejasnair.apollo.ui.components.settlesIn
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.Dispatchers
@@ -202,13 +203,16 @@ fun NowPlayingScreen(
     onBackClick: () -> Unit,
     spin: MutableFloatState,
     artworkAlpha: () -> Float = { 1f },
-    onArtworkPositioned: (LayoutCoordinates?) -> Unit = {}
+    onArtworkPositioned: (LayoutCoordinates?) -> Unit = {},
+    nextSongId: String? = null,
+    hidesStatusBar: Boolean = true
 ) {
     val allSongs by libraryViewModel.allSongs.collectAsState()
-    val currentSong = allSongs.find { it.songId == playbackViewModel.currentSongId }
+    val currentSong = allSongs.find { it.songId == (nextSongId ?: playbackViewModel.currentSongId) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
 
-    val side = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, playbackViewModel.playingSide)
+    val playingSide = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, playbackViewModel.playingSide)
+    val side = playingSide.takeIf { nextSongId == null }
     val vinyls by libraryViewModel.vinylSummaries.collectAsState()
     val vinyl = side?.let { playing -> vinyls.find { it.vinyl.vinylId == playing.vinylId } }
     val songsById = remember(allSongs) { allSongs.associateBy { it.songId } }
@@ -225,7 +229,7 @@ fun NowPlayingScreen(
         label = "playingGlow"
     )
 
-    HideStatusBar()
+    if (hidesStatusBar) HideStatusBar()
     BackHandler(enabled = showQueue) { showQueue = false }
 
     // The queue slides up over the player, which stays still underneath until it is covered
@@ -425,7 +429,7 @@ private fun PlayerPage(
             SongDetailsDialog(song = song, onDismiss = { showDetails = false })
         }
 
-        TopRow(onClose = onClose) { choose ->
+        TopRow(onClose = onClose, modifier = Modifier.settlesIn()) { choose ->
             StyledDropdownItem(R.drawable.info, "Song details") { choose { showDetails = true } }
             StyledDropdownItem(R.drawable.options_delete, "Clear queue", tint = MaterialTheme.colorScheme.error) {
                 choose {
@@ -452,24 +456,24 @@ private fun PlayerPage(
             SongInfo(
                 song = song,
                 onToggleFavourite = { song?.songId?.let(libraryViewModel::toggleFavourite) },
-                modifier = Modifier.padding(top = 24.dp)
+                modifier = Modifier.padding(top = 24.dp).settlesIn()
             )
 
             SeekBar(
                 song = song,
                 playbackViewModel = playbackViewModel,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp).settlesIn()
             )
 
             MainButtons(
                 playbackViewModel = playbackViewModel,
-                modifier = Modifier.padding(top = 12.dp)
+                modifier = Modifier.padding(top = 12.dp).settlesIn()
             )
 
             ToggleButtons(
                 playbackViewModel = playbackViewModel,
                 onOpenQueue = onOpenQueue,
-                modifier = Modifier.padding(top = 12.dp)
+                modifier = Modifier.padding(top = 12.dp).settlesIn()
             )
         }
     }
@@ -481,11 +485,12 @@ private fun PlayerPage(
 @Composable
 internal fun TopRow(
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
     menu: @Composable (choose: (action: () -> Unit) -> Unit) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
         PlayerRoundButton(iconRes = R.drawable.chevron_down, contentDescription = "Close player", onClick = onClose)
 
         Box(
@@ -703,7 +708,7 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
     val hasNext = playbackViewModel.canSkip &&
             (playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL)
+                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL || playbackViewModel.hasMoreToCome)
 
     // The play button is a rounded square while playing and a circle while paused
     val playCorner by animateDpAsState(if (isPlaying) 26.dp else 41.dp, label = "playCorner")

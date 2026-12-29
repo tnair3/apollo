@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -160,8 +159,6 @@ private class GrownPage(val route: String, val growth: PageGrowth) {
 
 internal val LocalPageGrowth = staticCompositionLocalOf<PageGrowth?> { null }
 private val LocalGrownPage = staticCompositionLocalOf<GrownPage?> { null }
-
-private fun LayoutCoordinates.placeInRoot() = Rect(positionInRoot(), size.toSize())
 
 /** Goes on a button that grows into its page, before its size. [outline] is the colour of its edge. */
 @Composable

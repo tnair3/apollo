@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -65,12 +66,16 @@ import com.tejasnair.apollo.ui.components.GrowingPage
 import com.tejasnair.apollo.ui.components.LocalAlbumPeek
 import com.tejasnair.apollo.ui.components.LocalDockPadding
 import com.tejasnair.apollo.ui.components.LocalPageGrowth
+import com.tejasnair.apollo.ui.components.LocalPlayerSheet
 import com.tejasnair.apollo.ui.components.LocalQueueLanding
+import com.tejasnair.apollo.ui.components.LocalSheetHost
 import com.tejasnair.apollo.ui.components.NowPlaying
 import com.tejasnair.apollo.ui.components.PageGrowth
 import com.tejasnair.apollo.ui.components.PlayerPosition
 import com.tejasnair.apollo.ui.components.QueueLanding
+import com.tejasnair.apollo.ui.components.SheetHost
 import com.tejasnair.apollo.ui.components.dockPadding
+import com.tejasnair.apollo.ui.components.holdWhileClosing
 import com.tejasnair.apollo.ui.components.nowPlaying
 import com.tejasnair.apollo.ui.components.rememberPlayerSheetState
 import com.tejasnair.apollo.ui.navigation.BottomTab
@@ -214,12 +219,17 @@ class MainActivity : ComponentActivity() {
 
             ApolloTheme(
                 appearance = appearance,
-                songSeed = if (currentSongId == null) null else artworkSeed
+                // Fading the whole app to a new colour is a lot of work, so not while a sheet grows into the player
+                songSeed = holdWhileClosing(
+                    isCurrent = sheetState.opening == null,
+                    value = if (currentSongId == null) null else artworkSeed
+                )
             ) {
                 val navController = rememberNavController()
                 val albumPeek = remember { AlbumPeekState() }
                 val pageGrowth = remember { PageGrowth() }
                 val queueLanding = remember { QueueLanding() }
+                val sheetHost = remember { SheetHost() }
                 // Sent when a tab is tapped while its first page is already open, to scroll it to the top
                 val tabRetaps = remember { MutableSharedFlow<BottomTab>(extraBufferCapacity = 1) }
                 val currentEntry by navController.currentBackStackEntryAsState()
@@ -246,12 +256,15 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
+                        .then(if (sheetHost.isOpen) Modifier.clearAndSetSemantics { } else Modifier)
                 ) {
                     CoverFlights(
                         LocalDockPadding provides dockPadding(sheetState, hasSong),
                         LocalAlbumPeek provides albumPeek,
                         LocalPageGrowth provides pageGrowth,
-                        LocalQueueLanding provides queueLanding
+                        LocalQueueLanding provides queueLanding,
+                        LocalPlayerSheet provides sheetState,
+                        LocalSheetHost provides sheetHost
                     ) {
                         NavHost(
                             navController = navController,
@@ -382,6 +395,8 @@ class MainActivity : ComponentActivity() {
 
                     AlbumPeek(albumPeek)
                 }
+
+                sheetHost.Sheets()
             }
         }
     }

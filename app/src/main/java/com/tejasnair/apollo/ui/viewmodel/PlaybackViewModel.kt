@@ -64,6 +64,11 @@ private class DismissedQueue(
     val source: QueueSource
 )
 
+private class RestOfQueue(val before: List<Song>, val song: Song, val after: List<Song>)
+
+/** Longer than the player takes to open. A long queue holds up the phone for a moment as it is sent over. */
+private const val FILL_WAIT_MILLIS = 800
+
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
 
     // Browser Access
@@ -131,6 +136,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private var removedSong by mutableStateOf<RemovedSong?>(null)
 
     val canUndoRemove: Boolean get() = removedSong != null
+
+    // The rest of a queue that started with only its first song. See fillQueue
+    private var restOfQueue by mutableStateOf<RestOfQueue?>(null)
+    private var fillJob: Job? = null
+
+    /** Whether there are songs after this one that aren't in the queue yet. */
+    val hasMoreToCome: Boolean get() = restOfQueue?.after?.isNotEmpty() == true
 
     // Where the current queue came from, saved with it for continue listening
     private var queueSource = QueueSource.Library
@@ -225,22 +237,33 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     // Core Playback Controls
 
-    /** Plays [playlist] from [positionMs] into [selectedSong]. [source] says where the songs came from. */
+    /**
+     * Plays [playlist] from [positionMs] into [selectedSong]. [source] says where the songs came from.
+     * With [fillsLater] the song starts by itself, and the others join it once the player has opened.
+     */
     fun playSong(
         selectedSong: Song,
         playlist: List<Song>? = null,
         source: QueueSource = QueueSource.Library,
-        positionMs: Long = 0L
+        positionMs: Long = 0L,
+        fillsLater: Boolean = false
     ) {
         val songs = if (playlist.isNullOrEmpty()) listOf(selectedSong) else playlist
         val startIndex = songs.indexOfFirst { it.songId == selectedSong.songId }.coerceAtLeast(0)
-        continueQueue(songs, startIndex, positionMs, source)
+        continueQueue(songs, startIndex, positionMs, source, fillsLater)
     }
 
     /** Plays [songs] from [positionMs] into the one at [index]. */
-    fun continueQueue(songs: List<Song>, index: Int, positionMs: Long, source: QueueSource) {
+    fun continueQueue(
+        songs: List<Song>,
+        index: Int,
+        positionMs: Long,
+        source: QueueSource,
+        fillsLater: Boolean = false
+    ) {
         val firstSong = songs.getOrNull(index) ?: return
         cancelFlip()
+        forgetRestOfQueue()
         // Always reset shuffle when starting a new queue
         isShuffleOn = false
         originalOrder = emptyList()
@@ -257,9 +280,38 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         repeatMode = Player.REPEAT_MODE_OFF
         player.repeatMode = repeatMode
 
-        player.setMediaItems(songs.map { it.toMediaItem(side = source.side) }, index, positionMs)
+        if (fillsLater && source.side == null && songs.size > 1) {
+            player.setMediaItem(firstSong.toMediaItem(), positionMs)
+            restOfQueue = RestOfQueue(songs.take(index), firstSong, songs.drop(index + 1))
+            fillJob = viewModelScope.launch {
+                delay(FILL_WAIT_MILLIS.milliseconds)
+                fillQueue()
+            }
+        } else {
+            player.setMediaItems(songs.map { it.toMediaItem(side = source.side) }, index, positionMs)
+        }
         player.prepare()
         player.play()
+    }
+
+    /**
+     * Adds the songs that were left out when the queue started. Anything that changes the queue or moves
+     * along it calls this first, so it never sees the queue without them.
+     */
+    private fun fillQueue() {
+        val rest = restOfQueue ?: return
+        forgetRestOfQueue()
+        val player = browser ?: return
+        if (player.mediaItemCount != 1 || player.currentMediaItem?.mediaId != rest.song.songId) return
+        if (rest.after.isNotEmpty()) player.addMediaItems(rest.after.map { it.toMediaItem() })
+        if (rest.before.isNotEmpty()) player.addMediaItems(0, rest.before.map { it.toMediaItem() })
+        queueEdited()
+    }
+
+    private fun forgetRestOfQueue() {
+        restOfQueue = null
+        fillJob?.cancel()
+        fillJob = null
     }
 
     /** Lifts the needle, turns the record over and plays [songs] from the start. [isBack] turns it the other way. */
@@ -321,6 +373,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Stops playback and clears the queue. [undoDismiss] can bring it back. */
     fun dismissQueue() {
         cancelFlip()
+        fillQueue()
         saveSession()
         removedSong = null
         val player = browser
@@ -353,6 +406,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     fun undoDismiss() {
         val player = browser ?: return
         val dismissed = dismissedQueue ?: return
+        forgetRestOfQueue()
         dismissedQueue = null
 
         val items = dismissed.items.map { it.withFile() }
@@ -379,14 +433,17 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     // Navigation
 
     fun skipToNext() {
+        fillQueue()
         if (canSkip) browser?.seekToNext()
     }
 
     fun skipToPrevious() {
+        fillQueue()
         if (canSkip) browser?.seekToPrevious()
     }
 
     fun skipToPreviousForce() {
+        fillQueue()
         val player = browser?.takeIf { canSkip } ?: return
         if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
         else player.seekTo(0L)
@@ -437,6 +494,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
      * player's own shuffle mode stays off. Otherwise it would play in a different, hidden order.
      */
     fun toggleShuffle() {
+        fillQueue()
         val player = browser?.takeIf { canSkip } ?: return
         player.shuffleModeEnabled = false
         updateQueue()
@@ -459,6 +517,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     fun addAlbumToQueue(songs: List<Song>) {
         val player = browser ?: return
         if (songs.isEmpty() || !canAddToQueue) return
+        fillQueue()
         prepareIfQueueEmpty(player)
 
         val entries = songs.map { QueueEntry(it.songId) }
@@ -468,6 +527,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun addToNext(song: Song) {
+        fillQueue()
         val player = browser?.takeIf { canAddToQueue } ?: return
         prepareIfQueueEmpty(player)
 
