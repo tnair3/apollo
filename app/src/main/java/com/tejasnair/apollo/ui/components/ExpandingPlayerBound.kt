@@ -227,7 +227,9 @@ fun ExpandingPlayerBound(
                         }
                     }
 
-                    // The mini player's details, fading as it opens. Its cover is the flying one below
+                    // The mini player's details, fading as it opens. Its cover is the flying one below. Once it has
+                    // faded it isn't placed at all, or its buttons could still be tapped over the player's own
+                    fun miniFade() = miniPlayerFade(state.expansion) * (1f - state.openingAmount)
                     MiniPlayer(
                         playing = playing,
                         playbackViewModel = playbackViewModel,
@@ -237,7 +239,11 @@ fun ExpandingPlayerBound(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(with(density) { card.height.toDp() })
-                            .graphicsLayer { alpha = miniPlayerFade(state.expansion) * (1f - state.openingAmount) }
+                            .layout { measurable, constraints ->
+                                val mini = measurable.measure(constraints)
+                                layout(mini.width, mini.height) { if (miniFade() > 0f) mini.place(0, 0) }
+                            }
+                            .graphicsLayer { alpha = miniFade() }
                     )
                 }
 

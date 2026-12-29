@@ -103,7 +103,7 @@ internal fun currentSongColours(): ColorScheme =
 /** Follows the player colours setting: the current song, or [seed], or the same colours as the app. */
 @Composable
 internal fun PlayerTheme(seed: Int? = null, content: @Composable () -> Unit) {
-    if (LocalAppearance.current.playerColours == PlayerColours.REACTIVE) {
+    if (LocalAppearance.current.shownPlayerColours == PlayerColours.REACTIVE) {
         SongTheme(seed = seed ?: LocalSongSeed.current, content = content)
     } else {
         content()

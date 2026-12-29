@@ -4,6 +4,7 @@ import com.tejasnair.apollo.ui.viewmodel.QueueEntry
 import com.tejasnair.apollo.ui.viewmodel.changedRange
 import com.tejasnair.apollo.ui.viewmodel.restoreUpcoming
 import com.tejasnair.apollo.ui.viewmodel.shuffleUpcoming
+import com.tejasnair.apollo.ui.viewmodel.songAfter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -68,5 +69,14 @@ class QueueOrderTest {
     fun changedRange_neverReachesTheCurrentSongWhenShuffling() {
         val shuffled = shuffleUpcoming(queue, currentIndex = 3, random = Random(1))
         assertTrue(changedRange(queue, shuffled)!!.first > 3)
+    }
+
+    @Test
+    fun songAfter_onlyGoesRoundWhenTheQueueLoops() {
+        val queue = listOf("a", "b", "c").map { QueueEntry(it, "entry-$it") }
+        assertEquals("b", songAfter(queue, 0, loops = false))
+        assertEquals(null, songAfter(queue, 2, loops = false))
+        assertEquals("a", songAfter(queue, 2, loops = true))
+        assertEquals(null, songAfter(emptyList(), -1, loops = true))
     }
 }

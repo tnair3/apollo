@@ -141,8 +141,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private var restOfQueue by mutableStateOf<RestOfQueue?>(null)
     private var fillJob: Job? = null
 
-    /** Whether there are songs after this one that aren't in the queue yet. */
-    val hasMoreToCome: Boolean get() = restOfQueue?.after?.isNotEmpty() == true
+    /** The song that the next button goes to, or null if there isn't one. Looping one song doesn't change it. */
+    val nextSongId: String?
+        get() {
+            if (!canSkip) return null
+            val loops = repeatMode == Player.REPEAT_MODE_ALL
+            val rest = restOfQueue ?: return songAfter(currentQueue, currentQueueIndex, loops)
+            return (rest.after.firstOrNull() ?: (rest.before.firstOrNull() ?: rest.song).takeIf { loops })?.songId
+        }
 
     // Where the current queue came from, saved with it for continue listening
     private var queueSource = QueueSource.Library

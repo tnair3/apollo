@@ -1,6 +1,8 @@
 package com.tejasnair.apollo
 
 import com.tejasnair.apollo.data.model.AppColours
+import com.tejasnair.apollo.data.model.Appearance
+import com.tejasnair.apollo.data.model.PlayerColours
 import com.tejasnair.apollo.data.model.savedEnum
 import com.tejasnair.apollo.ui.theme.ArtSwatch
 import com.tejasnair.apollo.ui.theme.DEFAULT_SEED
@@ -102,5 +104,12 @@ class ThemeColourTest {
         assertEquals(AppColours.REACTIVE, savedEnum("REACTIVE", AppColours.DEFAULT))
         assertEquals(AppColours.DEFAULT, savedEnum("RAINBOW", AppColours.DEFAULT))
         assertEquals(AppColours.DEFAULT, savedEnum(null, AppColours.DEFAULT))
+    }
+
+    @Test
+    fun reactiveApp_takesThePlayerWithIt_andKeepsItsOwnChoice() {
+        val appearance = Appearance(appColours = AppColours.REACTIVE, playerColours = PlayerColours.MATCH_APP)
+        assertEquals(PlayerColours.REACTIVE, appearance.shownPlayerColours)
+        assertEquals(PlayerColours.MATCH_APP, appearance.copy(appColours = AppColours.DEFAULT).shownPlayerColours)
     }
 }

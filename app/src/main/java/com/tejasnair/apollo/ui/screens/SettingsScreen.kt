@@ -193,11 +193,13 @@ private fun AppearanceControls(appearance: Appearance, viewModel: SettingsViewMo
     AppearanceOption(
         label = "Player colours",
         options = listOf("Reactive", "Match app"),
-        selectedIndex = appearance.playerColours.ordinal,
+        selectedIndex = appearance.shownPlayerColours.ordinal,
         onSelected = { viewModel.setPlayerColours(PlayerColours.entries[it]) },
-        description = when (appearance.playerColours) {
-            PlayerColours.REACTIVE -> "The player follows the current song"
-            PlayerColours.MATCH_APP -> "The player matches the rest of the app"
+        enabled = appearance.appColours != AppColours.REACTIVE,
+        description = when {
+            appearance.appColours == AppColours.REACTIVE -> "Always reactive while app colours are reactive"
+            appearance.playerColours == PlayerColours.REACTIVE -> "The player follows the current song"
+            else -> "The player matches the rest of the app"
         }
     )
 
@@ -221,7 +223,8 @@ private fun AppearanceOption(
     options: List<String>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
-    description: String
+    description: String,
+    enabled: Boolean = true
 ) {
     Text(
         text = label,
@@ -232,6 +235,7 @@ private fun AppearanceOption(
         options = options,
         selectedIndex = selectedIndex,
         onSelected = onSelected,
+        enabled = enabled,
         modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
     )
     Text(

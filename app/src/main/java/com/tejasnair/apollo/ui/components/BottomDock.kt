@@ -92,19 +92,23 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 private val DockMargin = 8.dp
 
@@ -406,8 +410,7 @@ internal fun MiniPlayer(
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
     // A vinyl has no next button, as its songs can't be skipped
     val isVinyl = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, !playbackViewModel.canSkip)
-    val hasNext = playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-            playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL || playbackViewModel.hasMoreToCome
+    val hasNext = playbackViewModel.nextSongId != null
 
     Column(
         modifier = modifier
@@ -458,16 +461,23 @@ internal fun MiniPlayer(
                         maxLines = 1,
                         modifier = Modifier.basicMarquee()
                     )
-                    Crossfade(targetState = landing?.message, label = "queueMessage") { message ->
-                        Text(
-                            text = message ?: playing?.detail.orEmpty(),
+                    Crossfade(
+                        targetState = landing?.message,
+                        label = "queueMessage",
+                        // The pill's space above and below its text isn't counted, so the row stays the same height
+                        modifier = Modifier.layout { measurable, constraints ->
+                            val line = measurable.measure(constraints)
+                            val space = PillSpace.roundToPx()
+                            layout(line.width, line.height - space * 2) { line.place(0, -space) }
+                        }
+                    ) { message ->
+                        if (message != null) QueueMessage(message, onScroll = { landing?.messageScroll = it }) else Text(
+                            text = playing?.detail.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (message != null) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = if (message == null) Modifier
-                            else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            modifier = Modifier.padding(vertical = PillSpace)
                         )
                     }
                 }
@@ -529,6 +539,49 @@ internal fun MiniPlayer(
                 .padding(horizontal = 14.dp)
         )
     }
+}
+
+/** Above and below the text of a [QueueMessage]. */
+private val PillSpace = 2.dp
+
+/**
+ * Says what was just added to the queue, in a filled pill that takes the artist's place for a moment. A long
+ * one scrolls along once to its end, and [onScroll] is told how many milliseconds that takes.
+ */
+@Composable
+private fun QueueMessage(message: String, onScroll: (Int) -> Unit) {
+    val scroll = remember { Animatable(0f) }
+    var hiddenPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current.density
+    LaunchedEffect(message) {
+        delay(MESSAGE_READ_MILLIS.milliseconds)
+        val millis = messageScrollMillis(hiddenPx / density)
+        if (millis == 0) return@LaunchedEffect
+        onScroll(millis)
+        scroll.animateTo(1f, tween(millis, easing = MessageScrollEasing))
+    }
+
+    Text(
+        text = message,
+        // Drawn for moving, or the letters would snap to whole pixels as they scroll
+        style = MaterialTheme.typography.bodySmall.copy(textMotion = TextMotion.Animated),
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onPrimary,
+        maxLines = 1,
+        modifier = Modifier
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .layout { measurable, constraints ->
+                val whole = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                val width = constraints.constrainWidth(whole.width)
+                hiddenPx = whole.width - width
+                layout(width, whole.height) {
+                    whole.placeWithLayer(0, 0) { translationX = -hiddenPx * scroll.value }
+                }
+            }
+            .padding(horizontal = 9.dp, vertical = PillSpace)
+    )
 }
 
 /**

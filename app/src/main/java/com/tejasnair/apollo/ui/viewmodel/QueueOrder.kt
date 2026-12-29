@@ -39,3 +39,7 @@ internal fun changedRange(queue: List<QueueEntry>, target: List<QueueEntry>): In
     val first = queue.indices.firstOrNull { queue[it] != target[it] } ?: return null
     return first..queue.indices.last { queue[it] != target[it] }
 }
+
+/** The song that the next button goes to from [index], or null if there isn't one. [loops] is for the whole queue. */
+internal fun songAfter(queue: List<QueueEntry>, index: Int, loops: Boolean): String? =
+    (queue.getOrNull(index + 1) ?: queue.firstOrNull().takeIf { loops })?.songId

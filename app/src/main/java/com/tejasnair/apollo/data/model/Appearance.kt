@@ -17,7 +17,11 @@ data class Appearance(
     val playerColours: PlayerColours = PlayerColours.REACTIVE,
     val theme: AppTheme = AppTheme.DARK,
     val clockFormat: ClockFormat = ClockFormat.HOURS_24
-)
+) {
+    /** Reactive app colours take the player with them. [playerColours] is kept for when they are turned off. */
+    val shownPlayerColours: PlayerColours
+        get() = if (appColours == AppColours.REACTIVE) PlayerColours.REACTIVE else playerColours
+}
 
 /** Reads a saved enum name, falling back to [default] if it is missing or no longer exists. */
 internal inline fun <reified T : Enum<T>> savedEnum(name: String?, default: T): T =

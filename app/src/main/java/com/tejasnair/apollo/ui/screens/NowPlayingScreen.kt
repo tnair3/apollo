@@ -14,6 +14,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.offset
@@ -88,6 +90,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -295,6 +298,10 @@ fun NowPlayingScreen(
             } else {
                 PlayerPage(
                     song = currentSong,
+                    nextTitle = holdWhileClosing(
+                        isCurrent = playbackViewModel.currentSongId != null,
+                        playbackViewModel.nextSongId?.let { songsById[it]?.title }
+                    ),
                     libraryViewModel = libraryViewModel,
                     playbackViewModel = playbackViewModel,
                     onClose = onBackClick,
@@ -410,6 +417,7 @@ internal fun Modifier.playerDots(colour: Color): Modifier = drawWithCache {
 @Composable
 private fun PlayerPage(
     song: Song?,
+    nextTitle: String?,
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     onClose: () -> Unit,
@@ -475,6 +483,8 @@ private fun PlayerPage(
                 onOpenQueue = onOpenQueue,
                 modifier = Modifier.padding(top = 12.dp).settlesIn()
             )
+
+            NextInQueue(nextTitle, modifier = Modifier.padding(top = 14.dp).settlesIn())
         }
     }
 }
@@ -706,9 +716,7 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
-    val hasNext = playbackViewModel.canSkip &&
-            (playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL || playbackViewModel.hasMoreToCome)
+    val hasNext = playbackViewModel.nextSongId != null
 
     // The play button is a rounded square while playing and a circle while paused
     val playCorner by animateDpAsState(if (isPlaying) 26.dp else 41.dp, label = "playCorner")
@@ -831,6 +839,31 @@ private fun ToggleButtons(
             shape = RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer),
             modifier = Modifier.weight(1f)
         ) { tint, size -> Icon(painterResource(R.drawable.song_queue), "Queue", size, tint) }
+    }
+}
+
+/** The line under the buttons. It keeps its height when nothing comes next, so the page doesn't move. */
+@Composable
+private fun NextInQueue(title: String?, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.bodySmall
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+
+    Crossfade(
+        targetState = title,
+        label = "nextInQueue",
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = height)
+    ) { shown ->
+        if (shown != null) Text(
+            text = "Next in queue: $shown",
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

@@ -308,7 +308,7 @@ fun SongSheet(
                         iconRes = R.drawable.song_options_playnext,
                         label = "Play next",
                         shape = RoundedCornerShape(topStart = big, topEnd = small, bottomEnd = small, bottomStart = small),
-                        onClick = { queue("Playing next") { playbackViewModel.addToNext(song) } },
+                        onClick = { queue("Playing next: ${song.title}") { playbackViewModel.addToNext(song) } },
                         enabled = playbackViewModel.canAddToQueue,
                         modifier = Modifier.weight(1f)
                     )
@@ -316,7 +316,7 @@ fun SongSheet(
                         iconRes = R.drawable.song_options_addtoqueue,
                         label = "Add to queue",
                         shape = RoundedCornerShape(topStart = small, topEnd = big, bottomEnd = small, bottomStart = small),
-                        onClick = { queue("Added to queue") { playbackViewModel.addToQueue(song) } },
+                        onClick = { queue("Added to queue: ${song.title}") { playbackViewModel.addToQueue(song) } },
                         enabled = playbackViewModel.canAddToQueue,
                         modifier = Modifier.weight(1f)
                     )
