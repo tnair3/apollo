@@ -6,6 +6,7 @@ import com.tejasnair.apollo.ui.components.coverPlace
 import com.tejasnair.apollo.ui.components.detailsFade
 import com.tejasnair.apollo.ui.components.dragPlayer
 import com.tejasnair.apollo.ui.components.fullPlayerFade
+import com.tejasnair.apollo.ui.components.miniCard
 import com.tejasnair.apollo.ui.components.miniPlayerFade
 import com.tejasnair.apollo.ui.components.pageFade
 import com.tejasnair.apollo.ui.components.playerFrame
@@ -204,5 +205,14 @@ class PlayerSheetTest {
         assertEquals(1f, borderFade(0f), 0f)
         assertEquals(0.5f, borderFade(0.15f), 0.0001f)
         assertEquals(0f, borderFade(0.3f), 0f)
+    }
+
+    @Test
+    fun theCard_isNeverEmpty_evenOnceTheQueueIsDismissed() {
+        val full = Size(1000f, 2000f)
+        val seen = Rect(20f, 1700f, 980f, 1900f)
+        assertEquals(seen, miniCard(seen, full))
+        assertEquals(miniCard(null, full), miniCard(Rect(20f, 1900f, 980f, 1900f), full))
+        assertTrue(miniCard(null, full).height > 0f)
     }
 }

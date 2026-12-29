@@ -99,7 +99,7 @@ fun ExpandingPlayerBound(
                 val density = LocalDensity.current
                 val cornerPx = with(density) { 32.dp.toPx() }
                 val full = Size(screen.width.toFloat(), screen.height.toFloat())
-                val card = state.miniBounds?.translate(-origin) ?: fallbackMiniBounds(full)
+                val card = miniCard(state.miniBounds?.translate(-origin), full)
                 val sheet = state.opening
                 val next = state.next
 

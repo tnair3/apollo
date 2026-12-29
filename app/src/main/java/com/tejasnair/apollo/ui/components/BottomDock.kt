@@ -468,7 +468,8 @@ internal fun MiniPlayer(
                         modifier = Modifier.layout { measurable, constraints ->
                             val line = measurable.measure(constraints)
                             val space = PillSpace.roundToPx()
-                            layout(line.width, line.height - space * 2) { line.place(0, -space) }
+                            // There is no height to take it from once the queue is dismissed
+                            layout(line.width, (line.height - space * 2).coerceAtLeast(0)) { line.place(0, -space) }
                         }
                     ) { message ->
                         if (message != null) QueueMessage(message, onScroll = { landing?.messageScroll = it }) else Text(

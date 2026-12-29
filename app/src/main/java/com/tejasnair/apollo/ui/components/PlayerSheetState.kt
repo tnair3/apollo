@@ -170,9 +170,12 @@ internal fun lerp(from: PlayerFrame, to: PlayerFrame, amount: Float) = PlayerFra
     seamCorner = between(from.seamCorner, to.seamCorner, amount)
 )
 
-/** Where the full player starts when the mini player's card has not been seen: a strip at the bottom. */
-internal fun fallbackMiniBounds(full: Size): Rect =
-    Rect(0f, full.height * 0.85f, full.width, full.height)
+/**
+ * Where the full player starts: the mini player's card where it was last [seen]. Before there is one, or once
+ * the queue is dismissed and it has shrunk to nothing, a strip at the bottom.
+ */
+internal fun miniCard(seen: Rect?, full: Size): Rect =
+    seen?.takeIf { it.width > 0f && it.height > 0f } ?: Rect(0f, full.height * 0.85f, full.width, full.height)
 
 /** How visible the mini player and the full player's contents are while it opens. They cross over. */
 /** How visible the card's outline is while it opens: it fades over the first third. */

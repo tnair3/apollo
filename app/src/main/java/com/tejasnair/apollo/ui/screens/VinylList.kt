@@ -49,10 +49,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.SideDraft
@@ -71,15 +72,17 @@ import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.model.VinylDraft
 import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.DashedButton
+import com.tejasnair.apollo.ui.components.FavouriteMark
 import com.tejasnair.apollo.ui.components.LocalDockPadding
-import com.tejasnair.apollo.ui.components.PlayingBars
+import com.tejasnair.apollo.ui.components.PlayingMark
 import com.tejasnair.apollo.ui.components.QUARTER_COVER_PX
 import com.tejasnair.apollo.ui.components.arriving
+import com.tejasnair.apollo.ui.components.currentHighlight
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.growHeight
 import com.tejasnair.apollo.ui.components.growWidth
 import com.tejasnair.apollo.ui.components.leaving
-import com.tejasnair.apollo.ui.theme.FavouritePink
+import com.tejasnair.apollo.ui.components.shrinking
 import kotlinx.coroutines.flow.drop
 
 private val CardGap = 10.dp
@@ -398,10 +401,9 @@ private fun VinylTrack(
     modifier: Modifier
 ) {
     val colours = MaterialTheme.colorScheme
-    val isHighlighted = isCurrent && !edit.isEditing
-    val shape = RoundedCornerShape(if (isHighlighted) 29.dp else 18.dp)
-    val detailColour =
-        if (isHighlighted) colours.onPrimaryContainer.copy(alpha = 0.75f) else colours.onSurfaceVariant
+    val highlight = currentHighlight(isCurrent && !edit.isEditing)
+    val shape = RoundedCornerShape(lerp(18.dp, 29.dp, highlight))
+    val detailColour = lerp(colours.onSurfaceVariant, colours.onPrimaryContainer.copy(alpha = 0.75f), highlight)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -411,11 +413,7 @@ private fun VinylTrack(
             .heightIn(min = 58.dp)
             .clip(shape)
             .background(
-                when {
-                    isDragged -> colours.surfaceContainerHighest
-                    isHighlighted -> colours.primaryContainer
-                    else -> Color.Transparent
-                }
+                if (isDragged) colours.surfaceContainerHighest else colours.primaryContainer.copy(alpha = highlight)
             )
             .then(
                 if (edit.isEditing) Modifier else Modifier.combinedClickable(
@@ -464,7 +462,7 @@ private fun VinylTrack(
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                color = if (isHighlighted) colours.onPrimaryContainer else colours.onBackground,
+                color = lerp(colours.onBackground, colours.onPrimaryContainer, highlight),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -477,16 +475,17 @@ private fun VinylTrack(
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (song.isFavourite && !edit.isEditing) {
-                Icon(
-                    painter = painterResource(R.drawable.song_favourite_true),
-                    contentDescription = "Favourite",
-                    tint = FavouritePink,
-                    modifier = Modifier.size(16.dp)
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Editing fades them out together, so none of the hearts swish back in when it ends
+            if (edit.showsPage) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.shrinking(edit.value).leaving(edit.value)
+                ) {
+                    FavouriteMark(song.isFavourite, size = 16.dp, gap = 12.dp)
+                    PlayingMark(isCurrent, isPlaying, colour = colours.primary, gap = 12.dp)
+                }
             }
-            if (isHighlighted) PlayingBars(isPlaying = isPlaying, colour = colours.primary)
             Text(
                 text = formatTime(song.duration),
                 style = MaterialTheme.typography.bodySmall,

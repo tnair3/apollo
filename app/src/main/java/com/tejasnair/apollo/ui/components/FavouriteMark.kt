@@ -87,7 +87,7 @@ private val wayInLength = Track(wayIn).length
 private const val RIBBON_POINTS = 48
 
 /** How far through the part between [from] and [to] the animation is, starting and ending gently. */
-private fun easedPart(progress: Float, from: Float, to: Float): Float =
+internal fun easedPart(progress: Float, from: Float, to: Float): Float =
     ((progress - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 /** The ribbon [progress] of the way in, from its tail to its front, and how many of its points are on the heart. */
@@ -107,8 +107,8 @@ internal fun ribbonWidth(along: Float, progress: Float): Float {
     return between(flying, 2f, easedPart(progress, from = 0.5f, to = 0.85f))
 }
 
-/** The space beside the title opens in the first half, so the ribbon has somewhere to land. */
-private fun opening(progress: Float): Float = easedPart(progress, from = 0f, to = 0.5f)
+/** The space beside the title opens in the first half, so the ribbon, or the playing bars, have somewhere to go. */
+internal fun opening(progress: Float): Float = easedPart(progress, from = 0f, to = 0.5f)
 
 /** How solid the heart's middle is. It fills in once the ribbon is most of the way round. */
 internal fun heartFill(progress: Float): Float = easedPart(progress, from = 0.5f, to = 0.95f)

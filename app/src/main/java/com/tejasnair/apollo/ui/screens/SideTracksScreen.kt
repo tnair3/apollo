@@ -33,8 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -42,13 +42,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.SideSummary
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.model.VinylSummary
-import com.tejasnair.apollo.ui.components.PlayingBars
+import com.tejasnair.apollo.ui.components.PlayingMark
 import com.tejasnair.apollo.ui.components.countOf
+import com.tejasnair.apollo.ui.components.currentHighlight
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.apollo.ui.viewmodel.QueueSource
@@ -225,11 +227,12 @@ private fun SideTrack(
     onClick: () -> Unit
 ) {
     val colours = MaterialTheme.colorScheme
-    val colour = when {
-        isCurrent -> colours.onPrimary
-        isPlayingSide -> colours.onPrimaryContainer
-        else -> colours.onBackground
-    }
+    val highlight = currentHighlight(isCurrent)
+    val colour = lerp(
+        if (isPlayingSide) colours.onPrimaryContainer else colours.onBackground,
+        colours.onPrimary,
+        highlight
+    )
     val detailColour = if (isPlayingSide) colour.copy(alpha = 0.78f) else colours.onSurfaceVariant
 
     Row(
@@ -237,8 +240,8 @@ private fun SideTrack(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (isCurrent) 28.dp else 18.dp))
-            .background(if (isCurrent) colours.primary else Color.Transparent)
+            .clip(RoundedCornerShape(lerp(18.dp, 28.dp, highlight)))
+            .background(colours.primary.copy(alpha = highlight))
             .clickable(
                 onClickLabel = if (!isCurrent) "Play from here" else if (isPlaying) "Pause" else "Play",
                 onClick = onClick
@@ -270,7 +273,9 @@ private fun SideTrack(
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
-        if (isCurrent) PlayingBars(isPlaying = isPlaying, colour = colours.onPrimary)
-        Text(text = formatTime(song.duration), style = MaterialTheme.typography.bodySmall, color = detailColour)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PlayingMark(isCurrent, isPlaying, colour = colours.onPrimary, gap = 12.dp)
+            Text(text = formatTime(song.duration), style = MaterialTheme.typography.bodySmall, color = detailColour)
+        }
     }
 }

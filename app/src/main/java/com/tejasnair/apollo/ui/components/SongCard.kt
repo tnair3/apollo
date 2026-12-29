@@ -1,6 +1,5 @@
 package com.tejasnair.apollo.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,8 +46,7 @@ fun SongCard(
     showFavourite: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
-    // 0 is any other song and 1 is the current one
-    val highlight by animateFloatAsState(if (isCurrent) 1f else 0f, label = "currentSong")
+    val highlight = currentHighlight(isCurrent)
     val colours = MaterialTheme.colorScheme
     val songColours = if (highlight > 0f) currentSongColours() else colours
     fun blend(other: Color, current: Color) = lerp(other, current, highlight)
@@ -95,16 +93,12 @@ fun SongCard(
         if (trailing != null) {
             trailing()
         } else {
-            // Each has its own space after it, so the heart's can open and close with it
+            // Each has its own space after it, which opens and closes with it
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // A card can be given another song, whose heart should just be there
-                if (showFavourite) key(song.songId) { FavouriteMark(song.isFavourite, size = 16.dp, gap = 13.dp) }
-                if (isCurrent) {
-                    PlayingBars(
-                        isPlaying = isPlaying,
-                        colour = songColours.primary,
-                        modifier = Modifier.padding(end = 13.dp)
-                    )
+                // A card can be given another song, whose heart and bars should just be there
+                key(song.songId) {
+                    if (showFavourite) FavouriteMark(song.isFavourite, size = 16.dp, gap = 13.dp)
+                    PlayingMark(isCurrent, isPlaying, colour = songColours.primary, gap = 13.dp)
                 }
                 CardText(
                     text = formatTime(song.duration),
