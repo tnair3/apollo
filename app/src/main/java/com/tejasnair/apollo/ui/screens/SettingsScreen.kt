@@ -139,6 +139,13 @@ fun SettingsScreen(
                         context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/tnair3/apollo".toUri()))
                     }
                 )
+                LinkRow(
+                    label = "Portfolio",
+                    detail = "byt3",
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, "https://byt3.uk/".toUri()))
+                    }
+                )
             }
         }
     }
