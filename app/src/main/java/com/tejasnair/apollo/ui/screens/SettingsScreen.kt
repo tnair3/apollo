@@ -158,13 +158,13 @@ private fun AppearanceControls(appearance: Appearance, viewModel: SettingsViewMo
     }
 
     AppearanceOption(
-        label = "Player colours",
-        options = listOf("Reactive", "Match app"),
-        selectedIndex = appearance.playerColours.ordinal,
-        onSelected = { viewModel.setPlayerColours(PlayerColours.entries[it]) },
-        description = when (appearance.playerColours) {
-            PlayerColours.REACTIVE -> "The player follows the current song"
-            PlayerColours.MATCH_APP -> "The player matches the rest of the app"
+        label = "Theme",
+        options = listOf("Dark", "Black"),
+        selectedIndex = appearance.theme.ordinal,
+        onSelected = { viewModel.setTheme(AppTheme.entries[it]) },
+        description = when (appearance.theme) {
+            AppTheme.DARK -> "Near-black with colour glows and filled cards"
+            AppTheme.BLACK -> "Pure black with outlined cards and no glows"
         }
     )
 
@@ -191,13 +191,13 @@ private fun AppearanceControls(appearance: Appearance, viewModel: SettingsViewMo
     Spacer(Modifier.height(22.dp))
 
     AppearanceOption(
-        label = "Theme",
-        options = listOf("Dark", "Black"),
-        selectedIndex = appearance.theme.ordinal,
-        onSelected = { viewModel.setTheme(AppTheme.entries[it]) },
-        description = when (appearance.theme) {
-            AppTheme.DARK -> "Near-black with colour glows and filled cards"
-            AppTheme.BLACK -> "Pure black with outlined cards and no glows"
+        label = "Player colours",
+        options = listOf("Reactive", "Match app"),
+        selectedIndex = appearance.playerColours.ordinal,
+        onSelected = { viewModel.setPlayerColours(PlayerColours.entries[it]) },
+        description = when (appearance.playerColours) {
+            PlayerColours.REACTIVE -> "The player follows the current song"
+            PlayerColours.MATCH_APP -> "The player matches the rest of the app"
         }
     )
 
