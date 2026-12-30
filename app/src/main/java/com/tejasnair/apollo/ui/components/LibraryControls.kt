@@ -22,15 +22,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -243,18 +240,14 @@ private fun SortPill(sorts: List<TabSort?>, place: () -> TabPlace, page: Int, pr
     }
 }
 
-/** A search box. It opens the keyboard straight away unless [focusOnOpen] is false. */
+/** A search box. */
 @Composable
 fun LibrarySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier,
-    focusOnOpen: Boolean = true
+    modifier: Modifier = Modifier
 ) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (focusOnOpen) focusRequester.requestFocus() }
-
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -275,8 +268,6 @@ fun LibrarySearchField(
                 }
             }
         },
-        modifier = modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester)
+        modifier = modifier.fillMaxWidth()
     )
 }

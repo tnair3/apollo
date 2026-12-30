@@ -1,6 +1,6 @@
 package com.tejasnair.apollo.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -13,26 +13,24 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.VinylSummary
-import com.tejasnair.apollo.ui.components.CloseIcon
 import com.tejasnair.apollo.ui.components.EmptyLibrary
+import com.tejasnair.apollo.ui.components.ExpandingSearch
 import com.tejasnair.apollo.ui.components.FilterRow
-import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.LibraryBar
-import com.tejasnair.apollo.ui.components.LibrarySearchField
-import com.tejasnair.apollo.ui.components.MorphIcon
 import com.tejasnair.apollo.ui.components.NewPlaylistDialog
 import com.tejasnair.apollo.ui.components.PageHeader
-import com.tejasnair.apollo.ui.components.SearchIcon
 import com.tejasnair.apollo.ui.components.SortOption
 import com.tejasnair.apollo.ui.components.StatusBarFade
 import com.tejasnair.apollo.ui.components.TabAction
@@ -41,7 +39,9 @@ import com.tejasnair.apollo.ui.components.TabTitle
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.headerScroll
 import com.tejasnair.apollo.ui.components.isPageArriving
+import com.tejasnair.apollo.ui.components.rememberSearchGrowth
 import com.tejasnair.apollo.ui.components.rememberTabMover
+import com.tejasnair.apollo.ui.components.searchCovers
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.navigation.openNewVinyl
 import com.tejasnair.apollo.ui.theme.ThemedScreen
@@ -92,6 +92,17 @@ fun LibraryScreen(
 
     var showSearch by rememberSaveable { mutableStateOf(false) }
     val searchQuery = libraryViewModel.librarySearch
+    val searchGrowth = rememberSearchGrowth(showSearch)
+    val isSearching = showSearch && !isEmpty
+
+    fun closeSearch() {
+        focusManager.clearFocus()
+        showSearch = false
+        libraryViewModel.librarySearch = ""
+    }
+
+    BackHandler(enabled = isSearching, onBack = ::closeSearch)
+
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
 
     // The page being moved to. The header is drawn part of the way there, but its buttons already do what this page's do
@@ -251,21 +262,21 @@ fun LibraryScreen(
                     titleContent = {
                         TabTitle("your", options.map { it.lowercase() }, place = { tabMover.place }, page = currentPage)
                     },
-                    actions = {
+                    // Clear of the search button, which grows over it
+                    pathModifier = Modifier
+                        .graphicsLayer { alpha = searchCovers(searchGrowth.value) }
+                        .then(if (isSearching) Modifier.clearAndSetSemantics { } else Modifier)
+                        .padding(end = 56.dp),
+                    overPath = {
                         if (!isEmpty) {
-                            HeaderButton(
-                                onClick = {
-                                    showSearch = !showSearch
-                                    libraryViewModel.librarySearch = ""
-                                }
-                            ) {
-                                MorphIcon(
-                                    icon = if (showSearch) CloseIcon else SearchIcon,
-                                    contentDescription = if (showSearch) "Close search" else "Search library",
-                                    tint = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                            ExpandingSearch(
+                                isOpen = showSearch,
+                                growth = searchGrowth,
+                                query = searchQuery,
+                                onQueryChange = { libraryViewModel.librarySearch = it },
+                                placeholder = "search your ${options[currentPage].lowercase()}",
+                                onToggle = { if (showSearch) closeSearch() else showSearch = true }
+                            )
                         }
                     }
                 )
@@ -278,16 +289,6 @@ fun LibraryScreen(
                             coroutineScope.launch { tabMover.goTo(index) }
                         }
                     )
-
-                    AnimatedVisibility(visible = showSearch) {
-                        LibrarySearchField(
-                            query = searchQuery,
-                            onQueryChange = { libraryViewModel.librarySearch = it },
-                            placeholder = "search your ${options[currentPage].lowercase()}",
-                            focusOnOpen = searchQuery.isEmpty(),
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
-                        )
-                    }
 
                     LibraryBar(
                         counts = listOf(

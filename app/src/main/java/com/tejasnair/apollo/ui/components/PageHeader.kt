@@ -38,7 +38,8 @@ import com.tejasnair.apollo.R
 /**
  * A page title with its path above it, such as "~/library> filter --favourites".
  * Give [onBack] on pages that are not tabs, and buttons through [actions]. [titleContent] draws the title
- * in a way of its own, and [iconRes] goes at the right end of its line.
+ * in a way of its own, and [iconRes] goes at the right end of its line. [overPath] is drawn over the line
+ * with the path, and [pathModifier] can move or fade the path out of its way.
  */
 @Composable
 fun PageHeader(
@@ -49,6 +50,8 @@ fun PageHeader(
     onBack: (() -> Unit)? = null,
     titleContent: (@Composable () -> Unit)? = null,
     iconRes: Int? = null,
+    pathModifier: Modifier = Modifier,
+    overPath: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Column(
@@ -56,40 +59,44 @@ fun PageHeader(
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (onBack != null) {
-                HeaderButton(
-                    iconRes = R.drawable.nav_back_arrow,
-                    contentDescription = "Back",
-                    onClick = onBack
+        Box(contentAlignment = Alignment.Center) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onBack != null) {
+                    HeaderButton(
+                        iconRes = R.drawable.nav_back_arrow,
+                        contentDescription = "Back",
+                        onClick = onBack
+                    )
+                }
+
+                Text(
+                    text = buildAnnotatedString {
+                        append("$path>")
+                        if (command != null) {
+                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground)) {
+                                append(" $command")
+                            }
+                        }
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = pathModifier
+                        .weight(1f)
+                        .padding(start = if (onBack != null) 6.dp else 0.dp)
                 )
+
+                actions()
             }
 
-            Text(
-                text = buildAnnotatedString {
-                    append("$path>")
-                    if (command != null) {
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground)) {
-                            append(" $command")
-                        }
-                    }
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = if (onBack != null) 6.dp else 0.dp)
-            )
-
-            actions()
+            overPath?.invoke()
         }
 
         Row(

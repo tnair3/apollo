@@ -128,7 +128,6 @@ fun SongPickerScreen(
                 query = query,
                 onQueryChange = { query = it },
                 placeholder = "search your songs",
-                focusOnOpen = false,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
             )
 
