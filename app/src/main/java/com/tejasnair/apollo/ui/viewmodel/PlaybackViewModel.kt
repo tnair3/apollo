@@ -370,10 +370,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         currentPosition = position
     }
 
-    fun incrementSong(incrementVal: Int) {
-        val newPosition = currentPosition + incrementVal
-        browser?.seekTo(newPosition)
-        currentPosition = newPosition
+    /** Skips along the current song, without leaving it. Returns whether there was anywhere to go. */
+    fun skipAlong(changeMs: Long): Boolean {
+        val player = browser ?: return false
+        // Straight from the player, as currentPosition can be up to a second behind
+        val position = player.currentPosition
+        val target = skipTarget(position, changeMs, durationMs = player.duration)
+        if (target == position) return false
+        seekTo(target)
+        return true
     }
 
     /** Stops playback and clears the queue. [undoDismiss] can bring it back. */

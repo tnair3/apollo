@@ -3,6 +3,7 @@ package com.tejasnair.apollo.ui.screens
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -52,7 +53,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -112,27 +112,27 @@ import com.tejasnair.apollo.ui.components.MorphIcon
 import com.tejasnair.apollo.ui.components.PlayPauseIcon
 import com.tejasnair.apollo.ui.components.PlayerStatus
 import com.tejasnair.apollo.ui.components.RunningIcon
+import com.tejasnair.apollo.ui.components.SKIP_SECONDS
 import com.tejasnair.apollo.ui.components.SkipIndicator
 import com.tejasnair.apollo.ui.components.SkipRun
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.WavySlider
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
+import com.tejasnair.apollo.ui.components.rememberSkipMotion
 import com.tejasnair.apollo.ui.components.rememberStepMotion
 import com.tejasnair.apollo.ui.components.settlesIn
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.hypot
-import kotlin.time.Duration.Companion.milliseconds
 
-private const val SKIP_MS = 10_000
+private const val SKIP_MS = SKIP_SECONDS * 1000L
 
 /** The file type shown under the seek bar, such as "flac". */
 internal fun audioFormatLabel(filePath: String?): String =
@@ -552,7 +552,7 @@ internal fun PlayerRoundButton(iconRes: Int, contentDescription: String, onClick
 
 // Artwork
 
-/** Double tap either side to skip 10 seconds. Swipe sideways to change song. */
+/** Double tap either side to skip 10 seconds, then tap to skip 10 more. Swipe sideways to change song. */
 @Composable
 private fun ColumnScope.Artwork(
     song: Song?,
@@ -567,21 +567,7 @@ private fun ColumnScope.Artwork(
     DisposableEffect(Unit) { onDispose { reportPosition(null) } }
     val swipeThreshold = with(LocalDensity.current) { 96.dp.toPx() }
     var offsetX by remember { mutableFloatStateOf(0f) }
-    var showSkipBack by remember { mutableStateOf(false) }
-    var showSkipForward by remember { mutableStateOf(false) }
-
-    LaunchedEffect(showSkipBack) {
-        if (showSkipBack) {
-            delay(600.milliseconds)
-            showSkipBack = false
-        }
-    }
-    LaunchedEffect(showSkipForward) {
-        if (showSkipForward) {
-            delay(600.milliseconds)
-            showSkipForward = false
-        }
-    }
+    val skipMotion = rememberSkipMotion()
 
     val shape = RoundedCornerShape(32.dp)
 
@@ -601,13 +587,11 @@ private fun ColumnScope.Artwork(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onDoubleTap = { offset ->
-                        if (offset.x < size.width / 2) {
-                            playbackViewModel.incrementSong(-SKIP_MS)
-                            showSkipBack = true
-                        } else {
-                            playbackViewModel.incrementSong(SKIP_MS)
-                            showSkipForward = true
+                    // Counts the taps itself, as each one after a double tap skips again
+                    onTap = { offset ->
+                        val isForward = offset.x >= size.width / 2
+                        skipMotion.tap(offset, isForward, time = SystemClock.uptimeMillis()) {
+                            playbackViewModel.skipAlong(if (isForward) SKIP_MS else -SKIP_MS)
                         }
                     }
                 )
@@ -628,8 +612,8 @@ private fun ColumnScope.Artwork(
             .semantics {
                 contentDescription = song?.let { "${it.album} cover" } ?: "Cover"
                 customActions = listOf(
-                    CustomAccessibilityAction("Back 10 seconds") { playbackViewModel.incrementSong(-SKIP_MS); true },
-                    CustomAccessibilityAction("Forward 10 seconds") { playbackViewModel.incrementSong(SKIP_MS); true }
+                    CustomAccessibilityAction("Back 10 seconds") { playbackViewModel.skipAlong(-SKIP_MS); true },
+                    CustomAccessibilityAction("Forward 10 seconds") { playbackViewModel.skipAlong(SKIP_MS); true }
                 )
             }
     ) {
@@ -637,8 +621,7 @@ private fun ColumnScope.Artwork(
             path = song?.songArtUri,
             modifier = Modifier.fillMaxSize()
         )
-        SkipIndicator(visible = showSkipBack, text = "-10s", alignment = Alignment.CenterStart)
-        SkipIndicator(visible = showSkipForward, text = "+10s", alignment = Alignment.CenterEnd)
+        SkipIndicator(skipMotion)
     }
 }
 
