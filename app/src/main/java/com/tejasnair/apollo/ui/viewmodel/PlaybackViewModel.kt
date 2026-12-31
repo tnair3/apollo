@@ -150,6 +150,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             return (rest.after.firstOrNull() ?: (rest.before.firstOrNull() ?: rest.song).takeIf { loops })?.songId
         }
 
+    /** The song before the current one, or null if there isn't one. */
+    val previousSongId: String?
+        get() {
+            if (!canSkip) return null
+            val loops = repeatMode == Player.REPEAT_MODE_ALL
+            val rest = restOfQueue ?: return songBefore(currentQueue, currentQueueIndex, loops)
+            return (rest.before.lastOrNull() ?: (rest.after.lastOrNull() ?: rest.song).takeIf { loops })?.songId
+        }
+
     // Where the current queue came from, saved with it for continue listening
     private var queueSource = QueueSource.Library
 
@@ -448,9 +457,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         if (canSkip) browser?.seekToNext()
     }
 
-    fun skipToPrevious() {
+    /** Goes to the previous song, or back to the start of this one after its first few seconds. Returns whether it changed song. */
+    fun skipToPrevious(): Boolean {
         fillQueue()
-        if (canSkip) browser?.seekToPrevious()
+        val player = browser?.takeIf { canSkip } ?: return false
+        val changesSong = player.hasPreviousMediaItem() && player.currentPosition <= player.maxSeekToPreviousPosition
+        if (changesSong) player.seekToPreviousMediaItem() else seekTo(0L)
+        return changesSong
     }
 
     fun skipToPreviousForce() {

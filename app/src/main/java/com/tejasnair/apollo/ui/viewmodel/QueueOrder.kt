@@ -43,3 +43,7 @@ internal fun changedRange(queue: List<QueueEntry>, target: List<QueueEntry>): In
 /** The song that the next button goes to from [index], or null if there isn't one. [loops] is for the whole queue. */
 internal fun songAfter(queue: List<QueueEntry>, index: Int, loops: Boolean): String? =
     (queue.getOrNull(index + 1) ?: queue.firstOrNull().takeIf { loops })?.songId
+
+/** The song before [index], in the same way. */
+internal fun songBefore(queue: List<QueueEntry>, index: Int, loops: Boolean): String? =
+    (queue.getOrNull(index - 1) ?: queue.lastOrNull().takeIf { loops })?.songId

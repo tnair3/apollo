@@ -60,6 +60,11 @@ internal class SkipTaps {
     var count = 0
         private set
 
+    fun forget() {
+        lastTap = null
+        count = 0
+    }
+
     /** Whether a tap at [time], in milliseconds, skips. */
     fun tap(isForward: Boolean, time: Long): Boolean {
         val gap = lastTap?.let { time - it }
@@ -115,6 +120,13 @@ internal class SkipMotion(private val scope: CoroutineScope) {
             delay(STAYS_MILLIS.milliseconds)
             shown.animateTo(0f, tween(260))
         }
+    }
+
+    /** Clears the cover quickly, for when it is about to move. */
+    fun end() {
+        taps.forget()
+        showing?.cancel()
+        showing = scope.launch { shown.animateTo(0f, tween(100)) }
     }
 
     /** Draws the shade and ripples, each inside of its own half, whose inner edge is curved. */

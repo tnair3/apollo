@@ -10,7 +10,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,8 +24,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,14 +55,15 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
@@ -82,10 +85,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -103,8 +109,11 @@ import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
+import com.tejasnair.apollo.ui.components.CarouselSong
+import com.tejasnair.apollo.ui.components.CoverCarousel
 import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.FavouriteButton
+import com.tejasnair.apollo.ui.components.LocalPlayerSheet
 import com.tejasnair.apollo.ui.components.LoopAllIcon
 import com.tejasnair.apollo.ui.components.LoopOffIcon
 import com.tejasnair.apollo.ui.components.LoopOneIcon
@@ -119,13 +128,14 @@ import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.WavySlider
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
+import com.tejasnair.apollo.ui.components.rememberCoverCarousel
 import com.tejasnair.apollo.ui.components.rememberSkipMotion
 import com.tejasnair.apollo.ui.components.rememberStepMotion
 import com.tejasnair.apollo.ui.components.settlesIn
+import com.tejasnair.apollo.ui.components.slideDirection
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
@@ -219,6 +229,7 @@ fun NowPlayingScreen(
     val vinyls by libraryViewModel.vinylSummaries.collectAsState()
     val vinyl = side?.let { playing -> vinyls.find { it.vinyl.vinylId == playing.vinylId } }
     val songsById = remember(allSongs) { allSongs.associateBy { it.songId } }
+    val hasQueue = playbackViewModel.currentSongId != null
 
     // The glow is only there while something plays. Turning a record over or winding it along counts too
     val winder = remember { SideWinder() }
@@ -298,10 +309,9 @@ fun NowPlayingScreen(
             } else {
                 PlayerPage(
                     song = currentSong,
-                    nextTitle = holdWhileClosing(
-                        isCurrent = playbackViewModel.currentSongId != null,
-                        playbackViewModel.nextSongId?.let { songsById[it]?.title }
-                    ),
+                    previousSong = holdWhileClosing(hasQueue, playbackViewModel.previousSongId?.let(songsById::get)),
+                    nextSong = holdWhileClosing(hasQueue, playbackViewModel.nextSongId?.let(songsById::get)),
+                    isGettingReady = nextSongId != null,
                     libraryViewModel = libraryViewModel,
                     playbackViewModel = playbackViewModel,
                     onClose = onBackClick,
@@ -414,10 +424,13 @@ internal fun Modifier.playerDots(colour: Color): Modifier = drawWithCache {
     }
 }
 
+/** [isGettingReady] is while [song] is only the one on an open song sheet, before it has started. */
 @Composable
 private fun PlayerPage(
     song: Song?,
-    nextTitle: String?,
+    previousSong: Song?,
+    nextSong: Song?,
+    isGettingReady: Boolean,
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     onClose: () -> Unit,
@@ -425,6 +438,25 @@ private fun PlayerPage(
     artworkAlpha: () -> Float,
     onArtworkPositioned: (LayoutCoordinates?) -> Unit
 ) {
+    val queue = playbackViewModel.currentQueue
+    val entry = queue.getOrNull(playbackViewModel.currentQueueIndex)
+    val playing = when {
+        song == null -> null
+        isGettingReady -> CarouselSong(song.songId, song)
+        else -> entry?.takeIf { it.songId == song.songId }?.let { CarouselSong(it.entryId, song) }
+    }
+    val carousel = rememberCoverCarousel(first = playing)
+    SideEffect {
+        val shown = carousel.current
+        if (playing != null) carousel.update(
+            playing = playing,
+            previous = previousSong.takeIf { !isGettingReady },
+            next = nextSong.takeIf { !isGettingReady },
+            direction = if (shown == null || shown.key == playing.key) 0
+            else slideDirection(queue.map { it.entryId }, shown.key, playing.key, playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL)
+        )
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -455,7 +487,7 @@ private fun PlayerPage(
                 .fillMaxWidth()
         ) {
             Artwork(
-                song = song,
+                carousel = carousel,
                 playbackViewModel = playbackViewModel,
                 artworkAlpha = artworkAlpha,
                 onPositioned = onArtworkPositioned
@@ -463,6 +495,7 @@ private fun PlayerPage(
 
             SongInfo(
                 song = song,
+                carousel = carousel,
                 onToggleFavourite = { song?.songId?.let(libraryViewModel::toggleFavourite) },
                 modifier = Modifier.padding(top = 24.dp).settlesIn()
             )
@@ -475,6 +508,7 @@ private fun PlayerPage(
 
             MainButtons(
                 playbackViewModel = playbackViewModel,
+                carousel = carousel,
                 modifier = Modifier.padding(top = 12.dp).settlesIn()
             )
 
@@ -484,7 +518,7 @@ private fun PlayerPage(
                 modifier = Modifier.padding(top = 12.dp).settlesIn()
             )
 
-            NextInQueue(nextTitle, modifier = Modifier.padding(top = 14.dp).settlesIn())
+            NextInQueue(nextSong?.title, modifier = Modifier.padding(top = 14.dp).settlesIn())
         }
     }
 }
@@ -552,24 +586,35 @@ internal fun PlayerRoundButton(iconRes: Int, contentDescription: String, onClick
 
 // Artwork
 
-/** Double tap either side to skip 10 seconds, then tap to skip 10 more. Swipe sideways to change song. */
+/**
+ * Double tap either side to skip 10 seconds, then tap to skip 10 more. The previous and next covers are on
+ * either side, off the screen, and come along when it is swiped.
+ */
 @Composable
 private fun ColumnScope.Artwork(
-    song: Song?,
+    carousel: CoverCarousel,
     playbackViewModel: PlaybackViewModel,
     artworkAlpha: () -> Float,
     onPositioned: (LayoutCoordinates?) -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-
     // While the queue is open the cover is gone, so there is nothing for it to fly to
     val reportPosition by rememberUpdatedState(onPositioned)
     DisposableEffect(Unit) { onDispose { reportPosition(null) } }
-    val swipeThreshold = with(LocalDensity.current) { 96.dp.toPx() }
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    val skipMotion = rememberSkipMotion()
 
+    val skipMotion = rememberSkipMotion()
     val shape = RoundedCornerShape(32.dp)
+
+    // From one cover to the next, which puts them and their shadows just off the screen however small the cover is
+    val screenWidth = LocalWindowInfo.current.containerSize.width
+    val shadowWidth = with(LocalDensity.current) { 20.dp.toPx() }
+    var coverWidth by remember { mutableIntStateOf(0) }
+    fun step() = ((screenWidth + coverWidth) / 2f + shadowWidth).coerceAtLeast(1f)
+
+    // The covers either side can wait until the player has opened
+    val player = LocalPlayerSheet.current
+    val isOpen by remember(player) { derivedStateOf { player == null || player.isCoverHome } }
+    val shown = carousel.shown
+    val places = if (isOpen) minOf(shown.first, carousel.position - 1)..maxOf(shown.last, carousel.position + 1) else shown
 
     Box(
         modifier = Modifier
@@ -577,14 +622,9 @@ private fun ColumnScope.Artwork(
             // Shrinks on short screens so the buttons always fit
             .weight(1f, fill = false)
             .aspectRatio(1f, matchHeightConstraintsFirst = true)
+            .onSizeChanged { coverWidth = it.width }
             .onGloballyPositioned { reportPosition(it) }
-            .graphicsLayer {
-                translationX = offsetX
-                alpha = artworkAlpha() * (1f - (abs(offsetX) / (swipeThreshold * 4f)).coerceAtMost(0.5f))
-            }
-            .shadow(elevation = 18.dp, shape = shape)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .graphicsLayer { alpha = artworkAlpha() }
             .pointerInput(Unit) {
                 detectTapGestures(
                     // Counts the taps itself, as each one after a double tap skips again
@@ -596,59 +636,83 @@ private fun ColumnScope.Artwork(
                     }
                 )
             }
-            .pointerInput(playbackViewModel.canSkip) {
-                if (!playbackViewModel.canSkip) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        if (offsetX > swipeThreshold) playbackViewModel.skipToPreviousForce()
-                        else if (offsetX < -swipeThreshold) playbackViewModel.skipToNext()
-                        scope.launch { animate(offsetX, 0f) { value, _ -> offsetX = value } }
+            .draggable(
+                state = rememberDraggableState { delta -> carousel.drag(delta / step()) },
+                orientation = Orientation.Horizontal,
+                enabled = playbackViewModel.canSkip,
+                onDragStarted = {
+                    skipMotion.end()
+                    carousel.startDrag()
+                },
+                onDragStopped = { velocity ->
+                    carousel.endDrag(velocity / step()) { direction ->
+                        if (direction > 0) playbackViewModel.skipToNext() else playbackViewModel.skipToPreviousForce()
                     }
-                ) { change, dragAmount ->
-                    change.consume()
-                    offsetX += dragAmount
                 }
-            }
+            )
             .semantics {
-                contentDescription = song?.let { "${it.album} cover" } ?: "Cover"
+                contentDescription = carousel.current?.let { "${it.song.album} cover" } ?: "Cover"
                 customActions = listOf(
                     CustomAccessibilityAction("Back 10 seconds") { playbackViewModel.skipAlong(-SKIP_MS); true },
                     CustomAccessibilityAction("Forward 10 seconds") { playbackViewModel.skipAlong(SKIP_MS); true }
                 )
             }
     ) {
-        CoverImage(
-            path = song?.songArtUri,
-            modifier = Modifier.fillMaxSize()
-        )
-        SkipIndicator(skipMotion)
+        for (place in places) key(place) {
+            val song = carousel.songAt(place)
+            if (song != null || place == carousel.position) CoverImage(
+                path = song?.songArtUri,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationX = (place - carousel.scroll) * step() }
+                    .shadow(elevation = 18.dp, shape = shape)
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+        }
+        Box(modifier = Modifier.fillMaxSize().clip(shape)) { SkipIndicator(skipMotion) }
     }
 }
 
 // Song details and seek bar
 
 @Composable
-private fun SongInfo(song: Song?, onToggleFavourite: () -> Unit, modifier: Modifier = Modifier) {
+private fun SongInfo(song: Song?, carousel: CoverCarousel, onToggleFavourite: () -> Unit, modifier: Modifier = Modifier) {
     val isFavourite = song?.isFavourite == true
 
     // In front of the seek bar, for the heart's specks to fall over it
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.zIndex(1f).fillMaxWidth()) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song?.title.orEmpty(),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                modifier = Modifier.basicMarquee()
-            )
-            Text(
-                text = song?.artists.orEmpty(),
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+        Box(modifier = Modifier.weight(1f).clipToBounds()) {
+            for (place in carousel.shown) key(place) {
+                val shownSong = carousel.songAt(place)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (place == carousel.position) Modifier else Modifier.clearAndSetSemantics { })
+                        .graphicsLayer {
+                            // Along with the covers, one fading out as the other comes in
+                            val away = place - carousel.scroll
+                            translationX = away * size.width
+                            alpha = (1f - abs(away) * 1.4f).coerceIn(0f, 1f)
+                        }
+                ) {
+                    Text(
+                        text = shownSong?.title.orEmpty(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee()
+                    )
+                    Text(
+                        text = shownSong?.artists.orEmpty(),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
         }
 
         // A new heart for each song, so one song's animation never carries on into the next
@@ -695,7 +759,7 @@ private fun SeekBar(song: Song?, playbackViewModel: PlaybackViewModel, modifier:
 // Buttons
 
 @Composable
-private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier = Modifier) {
+private fun MainButtons(playbackViewModel: PlaybackViewModel, carousel: CoverCarousel, modifier: Modifier = Modifier) {
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
@@ -712,7 +776,7 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
     ) {
         SkipButton(
             isBackwards = true,
-            onClick = playbackViewModel::skipToPrevious,
+            onClick = { if (playbackViewModel.skipToPrevious()) carousel.head(-1) else carousel.nudge() },
             enabled = playbackViewModel.canSkip,
             modifier = Modifier.weight(1f)
         )
@@ -736,7 +800,10 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
         }
         SkipButton(
             isBackwards = false,
-            onClick = playbackViewModel::skipToNext,
+            onClick = {
+                carousel.head(1)
+                playbackViewModel.skipToNext()
+            },
             enabled = hasNext,
             modifier = Modifier.weight(1f)
         )
