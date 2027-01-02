@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -400,18 +399,7 @@ private fun FlyingCover(flight: QueueFlight, player: PlayerSheetState?, isOpenin
                     }
                     else -> null
                 }
-                alpha = place?.alpha ?: 0f
-                if (place == null) return@graphicsLayer
-
-                val scale = place.bounds.width / size.width
-                transformOrigin = TransformOrigin(0f, 0f)
-                translationX = place.bounds.left
-                translationY = place.bounds.top
-                scaleX = scale
-                scaleY = scale
-                shape = RoundedCornerShape(place.corner / scale)
-                shadowElevation = place.elevation
-                clip = true
+                if (place != null) putAt(place) else alpha = 0f
             }
             .size(CoverSize)
             .background(MaterialTheme.colorScheme.surfaceVariant)

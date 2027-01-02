@@ -159,6 +159,20 @@ internal fun coverPlace(lift: Float, bloom: Float, from: Rect, to: Rect): Rect {
     return Rect(left, top, left + width, top + height)
 }
 
+/** The whole player on its way up from the bottom of the screen. */
+internal fun risingFrame(expansion: Float, full: Size, cornerPx: Float): PlayerFrame {
+    val left = 1f - expansion.coerceIn(0f, 1f)
+    return PlayerFrame(
+        left = 0f,
+        top = full.height * left,
+        width = full.width,
+        height = full.height,
+        scale = 1f,
+        corner = cornerPx * (left * 4f).coerceAtMost(1f), // Rounded until it is nearly there
+        seamCorner = 0f
+    )
+}
+
 /** Part of the way from one frame to another. */
 internal fun lerp(from: PlayerFrame, to: PlayerFrame, amount: Float) = PlayerFrame(
     left = between(from.left, to.left, amount),
@@ -197,14 +211,21 @@ private fun stretch(progress: Float, start: Float, end: Float): Float {
     return part * part * (3f - 2f * part)
 }
 
-/** The cover on an open song sheet, which the player can open from in place of the mini player's. */
-internal class SheetCover(val bounds: Rect, val corner: Float)
+/**
+ * The cover on an open song sheet or a page, which the player can open from in place of the mini player's.
+ * [isLabel] is for a vinyl's own, which lands on the record. When there isn't one to be seen, the player [rises]
+ * from the bottom of the screen instead.
+ */
+internal class SheetCover(val bounds: Rect, val corner: Float, val isLabel: Boolean = false, val rises: Boolean = false)
 
 /** Where a cover is, how round it is, and how far it is off the page. */
 internal class ArtPlace(val bounds: Rect, val corner: Float, val elevation: Float, val alpha: Float)
 
-/** The song on an open sheet. The player gets ready for it out of sight, as doing that later would hold up the animation. */
-internal class NextSong(val songId: String, val cover: String?, val seed: Int)
+/**
+ * The song on an open sheet. The player gets ready for it out of sight, as doing that later would hold up the
+ * animation. [songId] is null when it opens from a page, as the song has already started by then.
+ */
+internal class NextSong(val songId: String?, val cover: String?, val seed: Int)
 
 val LocalPlayerSheet = staticCompositionLocalOf<PlayerSheetState?> { null }
 
@@ -222,8 +243,12 @@ class PlayerSheetState(initial: PlayerPosition) {
     /** 0 for the mini player, 1 when the player fills the screen. */
     val expansion: Float get() = (-value).coerceIn(0f, 1f)
 
-    /** 0 for the mini player, 1 when it has gone. */
-    val dismissal: Float get() = value.coerceIn(0f, 1f)
+    /**
+     * 0 for the mini player, 1 when it has gone. If it wasn't there when the player started to open from a cover,
+     * it stays away until the player is over it, or is closed part way.
+     */
+    val dismissal: Float get() = maxOf(value, dismissalBefore * openingAmount).coerceIn(0f, 1f)
+    private var dismissalBefore = 0f
 
     var travelPx by mutableFloatStateOf(1f)
     var miniHeightPx by mutableFloatStateOf(1f)
@@ -249,7 +274,7 @@ class PlayerSheetState(initial: PlayerPosition) {
     /** Whether the cover is in its place in the open player, and not flying. */
     internal val isCoverHome: Boolean get() = expansion >= 1f && !isSettling
 
-    /** The song sheet's cover that the player is opening from, until it is open. */
+    /** The cover that the player is opening from, until it is open. */
     internal var opening by mutableStateOf<SheetCover?>(null)
         private set
 
@@ -257,7 +282,11 @@ class PlayerSheetState(initial: PlayerPosition) {
     internal var openingAmount by mutableFloatStateOf(0f)
         private set
 
-    /** The song to get ready for, or null when there is no sheet. */
+    /** The page's cover that is flying into the player, if it is opening from one. */
+    internal var lifted by mutableStateOf<LiftedCover?>(null)
+        private set
+
+    /** The song to get ready for, or null when there isn't one. */
     internal var next by mutableStateOf<NextSong?>(null)
 
     /** Where the player wants the sheet's cover, once it has been laid out. */
@@ -266,16 +295,20 @@ class PlayerSheetState(initial: PlayerPosition) {
     /** Whether any of the full player is drawn. */
     internal val isShown: Boolean get() = expansion > 0f || opening != null
 
-    /** Gets the closed player ready for [moveTo] to open it from a song sheet's [cover]. */
-    internal suspend fun openFrom(cover: SheetCover) {
+    /** Gets the closed player ready for [moveTo] to open it from [cover]. A song sheet sets [next] for itself. */
+    internal suspend fun openFrom(cover: SheetCover, next: NextSong? = this.next, lifted: LiftedCover? = null) {
         target = PlayerPosition.OPEN
         mutex.mutate {
             openingArt = null
+            dismissalBefore = dismissal
             openingAmount = 1f
             opening = cover
+            this.next = next
+            this.lifted = lifted
             value = PlayerPosition.MINI.value
-            lift = 0f
-            bloom = 0f
+            // Nothing flies when it rises
+            lift = if (cover.rises) 1f else 0f
+            bloom = lift
         }
     }
 
@@ -303,6 +336,8 @@ class PlayerSheetState(initial: PlayerPosition) {
         }
         opening = null
         openingAmount = 0f
+        lifted = null
+        if (next?.songId == null) next = null
     }
 
     /** [velocity] is how fast a finger let go, in screens a second, for the springs to carry on from. */
@@ -315,9 +350,13 @@ class PlayerSheetState(initial: PlayerPosition) {
             try {
                 coroutineScope {
                     launch {
-                        // From a sheet nothing changes shape, so this only times the fades
-                        val spec: AnimationSpec<Float> = if (isOpening && opening != null) tween(SHEET_OPEN_MILLIS, easing = LinearEasing)
-                        else playerSpring(damping = 1f, stiffness = if (isOpening) 320f else 400f)
+                        // From a cover nothing changes shape, so this only times the fades
+                        val spec: AnimationSpec<Float> = when {
+                            !isOpening -> playerSpring(damping = 1f, stiffness = 400f)
+                            opening == null -> playerSpring(damping = 1f, stiffness = 320f)
+                            opening?.rises == true -> playerSpring(damping = 1f, stiffness = 230f)
+                            else -> tween(SHEET_OPEN_MILLIS, easing = LinearEasing)
+                        }
                         animate(start, position.value, velocity, spec) { current, _ ->
                             value = current.coerceIn(minOf(start, position.value), maxOf(start, position.value))
                         }
@@ -377,12 +416,12 @@ internal fun Modifier.playerDrag(state: PlayerSheetState): Modifier = draggable(
     onDragStopped = { velocity -> state.endDrag(velocity) }
 )
 
-/** For the player's text and buttons, which come in last when it opens from a song sheet. */
+/** For the player's text and buttons, which come in last when it opens from a cover. */
 @Composable
 internal fun Modifier.settlesIn(): Modifier {
     val player = LocalPlayerSheet.current ?: return this
     return graphicsLayer {
-        if (player.opening == null) return@graphicsLayer
+        if (player.opening?.rises != false) return@graphicsLayer
         val arrived = between(1f, detailsFade(player.expansion), player.openingAmount)
         alpha = arrived
         translationY = (1f - arrived) * 20.dp.toPx()

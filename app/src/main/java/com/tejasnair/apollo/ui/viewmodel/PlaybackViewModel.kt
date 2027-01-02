@@ -67,7 +67,7 @@ private class DismissedQueue(
 private class RestOfQueue(val before: List<Song>, val song: Song, val after: List<Song>)
 
 /** Longer than the player takes to open. A long queue holds up the phone for a moment as it is sent over. */
-private const val FILL_WAIT_MILLIS = 800
+private const val FILL_WAIT_MILLIS = 1200
 
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
 

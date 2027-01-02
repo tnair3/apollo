@@ -47,6 +47,7 @@ import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.VinylDraft
 import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.Morph
+import com.tejasnair.apollo.ui.components.PageCover
 import com.tejasnair.apollo.ui.components.VinylPageCorner
 import com.tejasnair.apollo.ui.components.VinylSleeve
 import com.tejasnair.apollo.ui.components.VinylSleeveCorner
@@ -70,6 +71,7 @@ private val EditorCover = 128.dp
 @Composable
 internal fun VinylHeader(
     vinyl: VinylDraft,
+    pageCover: PageCover,
     details: String,
     edit: EditProgress,
     onChange: (VinylDraft) -> Unit,
@@ -101,13 +103,13 @@ internal fun VinylHeader(
                     { VinylFields(vinyl, onChange, modifier = Modifier.arriving(edit.value)) }
                 }
             )
-            MovingSleeve(vinyl, sleeveWidth, edit, onPickCover)
+            MovingSleeve(vinyl, pageCover, sleeveWidth, edit, onPickCover)
         }
     }
 }
 
 @Composable
-private fun MovingSleeve(vinyl: VinylDraft, pageWidth: Dp, edit: EditProgress, onPickCover: () -> Unit) {
+private fun MovingSleeve(vinyl: VinylDraft, pageCover: PageCover, pageWidth: Dp, edit: EditProgress, onPickCover: () -> Unit) {
     val colours = MaterialTheme.colorScheme
     val progress = edit.value()
     val flight = rememberCoverFlight(
@@ -134,6 +136,7 @@ private fun MovingSleeve(vinyl: VinylDraft, pageWidth: Dp, edit: EditProgress, o
             discShowing = between(DISC_SHOWING, 0f, progress),
             corner = flight.corner,
             flight = flight.modifier,
+            coverModifier = pageCover.modifier(),
             modifier = Modifier.fillMaxWidth()
         )
         if (edit.showsEditor) {

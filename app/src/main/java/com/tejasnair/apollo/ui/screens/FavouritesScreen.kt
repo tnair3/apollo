@@ -36,6 +36,7 @@ import com.tejasnair.apollo.ui.components.StatusBarFade
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
+import com.tejasnair.apollo.ui.components.rememberPlayerLauncher
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.navigation.openAlbum
 import com.tejasnair.apollo.ui.theme.FavouritesTheme
@@ -63,9 +64,10 @@ fun FavouritesScreen(
         tabRetaps.filter { it == BottomTab.FAVOURITES }.collectLatest { listState.animateScrollToItem(0) }
     }
 
-    fun play(queue: List<Song>) {
-        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.Favourites)
-        onOpenPlayer()
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
+
+    fun play(queue: List<Song>) = launcher.open(cover = null, picture = queue.first().songArtUri) {
+        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.Favourites, fillsLater = true)
     }
 
     FavouritesTheme {

@@ -54,11 +54,15 @@ private object ArtworkColors {
     }
 }
 
+/** The colour of a cover, read from its file the first time. */
+internal suspend fun artworkSeed(artPath: String?): Int =
+    if (artPath.isNullOrBlank()) DEFAULT_SEED else ArtworkColors.seedFor(artPath)
+
 /** The seed colour for a cover. Songs without artwork use the default lilac. */
 @Composable
 internal fun rememberArtworkSeed(artPath: String?): Int {
     val seed by produceState(initialValue = ArtworkColors.lastKnownSeed(artPath), artPath) {
-        value = if (artPath.isNullOrBlank()) DEFAULT_SEED else ArtworkColors.seedFor(artPath)
+        value = artworkSeed(artPath)
     }
     return seed
 }

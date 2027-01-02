@@ -46,6 +46,7 @@ import com.tejasnair.apollo.data.model.SideSummary
 import com.tejasnair.apollo.data.model.VinylSummary
 import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.LocalDockPadding
+import com.tejasnair.apollo.ui.components.PageCover
 import com.tejasnair.apollo.ui.components.VinylPageCorner
 import com.tejasnair.apollo.ui.components.VinylSleeve
 import com.tejasnair.apollo.ui.components.VinylSleeveCorner
@@ -53,6 +54,7 @@ import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.rememberCoverFlight
+import com.tejasnair.apollo.ui.components.rememberVinylPageCover
 import com.tejasnair.apollo.ui.components.vinylCoverKey
 import com.tejasnair.apollo.ui.navigation.openVinyl
 import com.tejasnair.apollo.ui.navigation.openVinylEditor
@@ -66,14 +68,14 @@ private const val MAX_FEATURED_SIDES = 4
 
 /** The library's vinyls tab, with the [featured] vinyl in a large card above the others. */
 @Composable
-fun VinylsTab(
+internal fun VinylsTab(
     vinyls: List<VinylSummary>,
     featured: VinylSummary?,
     gridState: LazyGridState,
     headerHeight: Dp,
     navController: NavController,
     playbackViewModel: PlaybackViewModel,
-    onPlay: (VinylSummary) -> Unit
+    onPlay: (VinylSummary, PageCover) -> Unit
 ) {
     val others = if (featured == null) vinyls else vinyls.filter { it.vinyl.vinylId != featured.vinyl.vinylId }
 
@@ -94,7 +96,7 @@ fun VinylsTab(
                         onOpen = { open(featured) },
                         onEdit = { navController.openVinylEditor(featured.vinyl.vinylId) },
                         playbackViewModel = playbackViewModel,
-                        onPlay = { onPlay(featured) }
+                        onPlay = { cover -> onPlay(featured, cover) }
                     )
                 }
             }
@@ -153,7 +155,7 @@ private fun FeaturedVinyl(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     playbackViewModel: PlaybackViewModel,
-    onPlay: () -> Unit
+    onPlay: (PageCover) -> Unit
 ) {
     val colours = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
@@ -161,6 +163,7 @@ private fun FeaturedVinyl(
     val isOnTurntable = playbackViewModel.isOnTurntable(summary.vinyl.vinylId)
     val playingSide = summary.sides.find { isOnTurntable && it.sideId == playbackViewModel.playingSide?.sideId }
     val flight = rememberSleeveFlight(summary)
+    val pageCover = rememberVinylPageCover(summary.vinyl.coverArtUri, VinylSleeveCorner)
     // The Black theme keeps its cards plain
     val glow = if (LocalAppearance.current.theme == AppTheme.BLACK) colours.surfaceContainer else colours.primaryContainer
 
@@ -180,6 +183,7 @@ private fun FeaturedVinyl(
             discShowing = 0.46f,
             corner = flight.corner,
             flight = flight.modifier,
+            coverModifier = pageCover.modifier(),
             modifier = Modifier
                 .widthIn(max = 257.dp)
                 .fillMaxWidth()
@@ -220,7 +224,7 @@ private fun FeaturedVinyl(
         } else {
             SideBars(summary.sides, modifier = Modifier.padding(top = 18.dp, bottom = 18.dp))
             Button(
-                onClick = onPlay,
+                onClick = { onPlay(pageCover) },
                 shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()

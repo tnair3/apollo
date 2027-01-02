@@ -6,6 +6,7 @@ import com.tejasnair.apollo.ui.components.coverPlace
 import com.tejasnair.apollo.ui.components.detailsFade
 import com.tejasnair.apollo.ui.components.dragPlayer
 import com.tejasnair.apollo.ui.components.fullPlayerFade
+import com.tejasnair.apollo.ui.components.isEnoughSeen
 import com.tejasnair.apollo.ui.components.miniCard
 import com.tejasnair.apollo.ui.components.miniPlayerFade
 import com.tejasnair.apollo.ui.components.pageFade
@@ -15,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import com.tejasnair.apollo.ui.components.partedFade
 import com.tejasnair.apollo.ui.components.pinchCorner
 import com.tejasnair.apollo.ui.components.pinchTravel
+import com.tejasnair.apollo.ui.components.risingFrame
 import com.tejasnair.apollo.ui.components.stillJoined
 import com.tejasnair.apollo.ui.components.settlePlayer
 import com.tejasnair.apollo.ui.components.shouldHideSheet
@@ -214,5 +216,23 @@ class PlayerSheetTest {
         assertEquals(seen, miniCard(seen, full))
         assertEquals(miniCard(null, full), miniCard(Rect(20f, 1900f, 980f, 1900f), full))
         assertTrue(miniCard(null, full).height > 0f)
+    }
+
+    @Test
+    fun aRisingPlayer_comesUpFromTheBottom() {
+        val full = Size(350f, 700f)
+        assertEquals(700f, risingFrame(0f, full, cornerPx = 32f).top, 0.01f)
+        assertEquals(0f, risingFrame(1f, full, cornerPx = 32f).top, 0.01f)
+        assertEquals(0f, risingFrame(1f, full, cornerPx = 32f).corner, 0.01f)
+        assertEquals(1f, risingFrame(0.5f, full, cornerPx = 32f).scale, 0.01f)
+    }
+
+    @Test
+    fun aCover_hasToBeMostlyOnTheScreen_toOpenFrom() {
+        val whole = Rect(0f, -100f, 200f, 100f)
+        assertTrue(isEnoughSeen(seen = Rect(0f, 0f, 200f, 100f), whole = whole))
+        assertFalse(isEnoughSeen(seen = Rect(0f, 0f, 200f, 50f), whole = whole))
+        assertFalse(isEnoughSeen(seen = Rect.Zero, whole = whole))
+        assertFalse(isEnoughSeen(seen = Rect.Zero, whole = Rect.Zero))
     }
 }

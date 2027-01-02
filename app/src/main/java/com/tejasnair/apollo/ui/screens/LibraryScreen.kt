@@ -30,6 +30,7 @@ import com.tejasnair.apollo.ui.components.ExpandingSearch
 import com.tejasnair.apollo.ui.components.FilterRow
 import com.tejasnair.apollo.ui.components.LibraryBar
 import com.tejasnair.apollo.ui.components.NewPlaylistDialog
+import com.tejasnair.apollo.ui.components.PageCover
 import com.tejasnair.apollo.ui.components.PageHeader
 import com.tejasnair.apollo.ui.components.SortOption
 import com.tejasnair.apollo.ui.components.StatusBarFade
@@ -39,6 +40,7 @@ import com.tejasnair.apollo.ui.components.TabTitle
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.headerScroll
 import com.tejasnair.apollo.ui.components.isPageArriving
+import com.tejasnair.apollo.ui.components.rememberPlayerLauncher
 import com.tejasnair.apollo.ui.components.rememberSearchGrowth
 import com.tejasnair.apollo.ui.components.rememberTabMover
 import com.tejasnair.apollo.ui.components.searchCovers
@@ -124,19 +126,19 @@ fun LibraryScreen(
         )
     }
 
-    /** Carries on from where the vinyl got to. */
-    fun playVinyl(summary: VinylSummary) {
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
+
+    /** Carries on from where the vinyl got to, out of its [cover] on this page. */
+    fun playVinyl(summary: VinylSummary, cover: PageCover) {
         val vinylId = summary.vinyl.vinylId
         val start = summary.start ?: return
-        coroutineScope.launch {
-            if (playbackViewModel.isOnTurntable(vinylId)) {
-                playbackViewModel.resume()
-            } else {
-                val songs = libraryViewModel.getSongsInVinylSide(start.sideId).first()
-                val song = songs.find { it.songId == start.songId } ?: return@launch
-                playbackViewModel.playSong(song, songs, QueueSource.vinyl(vinylId, start.sideId), start.positionMs)
-            }
-            onOpenPlayer()
+        fun open(play: () -> Unit) = launcher.open(cover, picture = summary.vinyl.coverArtUri, isVinyl = true, play = play)
+
+        if (playbackViewModel.isOnTurntable(vinylId)) open { playbackViewModel.resume() }
+        else coroutineScope.launch {
+            val songs = libraryViewModel.getSongsInVinylSide(start.sideId).first()
+            val song = songs.find { it.songId == start.songId } ?: return@launch
+            open { playbackViewModel.playSong(song, songs, QueueSource.vinyl(vinylId, start.sideId), start.positionMs) }
         }
     }
 
@@ -300,8 +302,11 @@ fun LibraryScreen(
                         actions = listOf(
                             if (filteredSongs.isEmpty()) null else TabAction(R.drawable.song_shuffle, "Shuffle") {
                                 val shuffled = filteredSongs.shuffled()
-                                playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.Library)
-                                onOpenPlayer()
+                                launcher.open(cover = null, picture = shuffled.first().songArtUri) {
+                                    playbackViewModel.playSong(
+                                        shuffled.first(), shuffled, source = QueueSource.Library, fillsLater = true
+                                    )
+                                }
                             },
                             null,
                             TabAction(R.drawable.add, "New playlist") { showCreatePlaylistDialog = true },

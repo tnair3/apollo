@@ -31,7 +31,7 @@ private val GrooveGrey = Color(0xFF343238)
 /**
  * A cover with its record sticking out of the right side. [discShowing] is how much of it can be
  * seen, compared to the width of the cover. The size comes from the width given in [modifier].
- * [flight] is from a [CoverFlight]. The record slides in or out on the way if the two sleeves differ.
+ * [flight] is from a [CoverFlight], and [coverModifier] is for the cover without its record. The record slides in or out on the way if the two sleeves differ.
  */
 @Composable
 fun VinylSleeve(
@@ -39,7 +39,8 @@ fun VinylSleeve(
     discShowing: Float,
     corner: Dp,
     modifier: Modifier = Modifier,
-    flight: Modifier = Modifier
+    flight: Modifier = Modifier,
+    coverModifier: Modifier = Modifier
 ) {
     val label = Color(rememberArtworkSeed(cover))
     val hole = MaterialTheme.colorScheme.background
@@ -63,6 +64,7 @@ fun VinylSleeve(
             modifier = Modifier
                 .fillMaxHeight()
                 .aspectRatio(1f)
+                .then(coverModifier)
                 .shadow(8.dp, shape)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -95,4 +97,15 @@ internal fun DrawScope.drawDisc(label: Color, hole: Color, labelSize: Float = 0.
     }
     drawCircle(label, radius * labelSize)
     drawCircle(hole, radius * holeSize)
+}
+
+/** A vinyl's cover on a page, for the player to open from. It is drawn as it is on a [VinylSleeve]. */
+@Composable
+internal fun rememberVinylPageCover(cover: String?, corner: Dp): PageCover = rememberPageCover(cover, corner) { modifier ->
+    CoverImage(
+        path = cover,
+        loadSize = COVER_PX,
+        placeholder = R.drawable.vinyl_placeholder,
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+    )
 }

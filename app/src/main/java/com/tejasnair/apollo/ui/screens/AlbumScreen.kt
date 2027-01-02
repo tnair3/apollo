@@ -38,6 +38,8 @@ import com.tejasnair.apollo.ui.components.albumCoverKey
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
+import com.tejasnair.apollo.ui.components.rememberPageCover
+import com.tejasnair.apollo.ui.components.rememberPlayerLauncher
 import com.tejasnair.apollo.ui.navigation.openAlbum
 import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.theme.rememberArtworkSeed
@@ -78,9 +80,19 @@ fun AlbumScreen(
         else if (hasLoaded && !isLeaving) navController.navigateUp()
     }
 
-    fun play(queue: List<Song>) {
-        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.album(albumName, albumArtist))
-        onOpenPlayer()
+    val pageCover = rememberPageCover(cover, PageCoverCorner) { modifier ->
+        CoverImage(
+            path = cover,
+            loadSize = COVER_PX,
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+    }
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
+
+    fun play(queue: List<Song>) = launcher.open(pageCover, picture = queue.first().songArtUri) {
+        playbackViewModel.playSong(
+            queue.first(), queue, source = QueueSource.album(albumName, albumArtist), fillsLater = true
+        )
     }
 
     SongTheme(seed = rememberArtworkSeed(cover)) {
@@ -106,6 +118,7 @@ fun AlbumScreen(
                         glowCovers = listOfNotNull(cover),
                         coverKey = albumCoverKey(albumName, albumArtist),
                         listCorner = AlbumGridCorner,
+                        pageCover = pageCover,
                         buttons = {
                             AlbumButtons(
                                 isPinned = isPinned,

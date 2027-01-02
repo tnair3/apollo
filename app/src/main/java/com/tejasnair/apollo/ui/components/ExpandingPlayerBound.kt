@@ -111,8 +111,9 @@ fun ExpandingPlayerBound(
 
                 fun frame(): PlayerFrame {
                     val frame = playerFrame(state.expansion, card, full, cornerPx)
-                    return if (sheet == null) frame
-                    else lerp(frame, playerFrame(1f, card, full, cornerPx), state.openingAmount)
+                    if (sheet == null) return frame
+                    val open = if (sheet.rises) risingFrame(state.expansion, full, cornerPx) else playerFrame(1f, card, full, cornerPx)
+                    return lerp(frame, open, state.openingAmount)
                 }
 
                 fun frameShape(frame: PlayerFrame) = RoundedCornerShape(
@@ -142,8 +143,8 @@ fun ExpandingPlayerBound(
                                 bounds = coverPlace(state.lift, state.bloom, start, large.translate(origin)),
                                 corner = between(startCorner, if (isOnRecord) large.width / 2 else cornerPx, state.bloom.coerceIn(0f, 1f)),
                                 elevation = with(density) { 18.dp.toPx() } * state.bloom.coerceIn(0f, 1f),
-                                // A record has its own cover on the label
-                                alpha = if (isOnRecord) 1f - pageFade(state.expansion) else 1f
+                                // A song's cover isn't the one on the record's label
+                                alpha = if (isOnRecord && !sheet.isLabel) 1f - pageFade(state.expansion) else 1f
                             )
                         }
                     }
@@ -164,7 +165,7 @@ fun ExpandingPlayerBound(
                             }
                         }
                         .graphicsLayer {
-                            alpha = if (state.isShown) between(1f, pageFade(state.expansion), state.openingAmount)
+                            alpha = if (state.isShown) between(1f, if (sheet?.rises == true) 1f else pageFade(state.expansion), state.openingAmount)
                             else 0f // Only getting ready
                             shape = frameShape(frame())
                             clip = true
@@ -218,7 +219,8 @@ fun ExpandingPlayerBound(
                                 spin = spin,
                                 // The flying cover stands in for it until that has landed
                                 artworkAlpha = {
-                                    if (state.isCoverHome || artInPlayer == null || (isOnRecord && state.opening != null)) 1f else 0f
+                                    val hasOwnCover = sheet != null && (sheet.rises || isOnRecord && !sheet.isLabel)
+                                    if (state.isCoverHome || artInPlayer == null || hasOwnCover) 1f else 0f
                                 },
                                 onArtworkPositioned = { artwork ->
                                     artInPlayer = artwork?.let { playerLayout?.localBoundingBoxOf(it) }
@@ -245,6 +247,11 @@ fun ExpandingPlayerBound(
                             }
                             .graphicsLayer { alpha = miniFade() }
                     )
+                }
+
+                val lifted = state.lifted
+                if (sheet != null && lifted != null) {
+                    LiftedCoverCopy(state, lifted, from = sheet, origin = origin, spin = { spin.floatValue })
                 }
 
                 val large = artInPlayer

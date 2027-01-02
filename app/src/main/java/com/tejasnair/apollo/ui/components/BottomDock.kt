@@ -254,8 +254,9 @@ fun BottomDock(
                             modifier = Modifier
                                 // The full player grows out of this card, so it needs to know where it is
                                 .onGloballyPositioned { sheetState.miniBounds = it.boundsInRoot() }
-                                // The full player takes this card's place the moment it starts to open
-                                .graphicsLayer { alpha = if (sheetState.expansion > 0f) 0f else 1f }
+                                // The full player takes this card's place the moment it starts to open. It comes in
+                                // over it instead when it opens from a cover
+                                .graphicsLayer { alpha = if (sheetState.expansion > 0f) sheetState.openingAmount else 1f }
                                 .playerDrag(sheetState)
                                 .swipeAway(swipe, enabled = hasSong, onSwipedAway = onDismissQueue)
                                 .shrinkAsDismissed(sheetState)

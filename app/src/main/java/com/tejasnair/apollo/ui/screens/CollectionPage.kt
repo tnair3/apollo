@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.components.HeaderButton
+import com.tejasnair.apollo.ui.components.PageCover
 import com.tejasnair.apollo.ui.components.rememberCoverFlight
 import com.tejasnair.apollo.ui.components.rememberCoverGlows
 import com.tejasnair.apollo.ui.components.rememberPinMotion
@@ -65,6 +66,7 @@ internal val PageCoverCorner = 32.dp
  * The top of an album's or playlist's page: its cover over a glow of the same colours, then its details.
  * [glowCovers] is one cover, or four for a glow from each corner. [titleField] replaces the title while editing.
  * The cover flies in from the one in the library with the same [coverKey], which has corners of [listCorner].
+ * [pageCover] is the same cover, for the player to open from.
  */
 @Composable
 internal fun CollectionHeader(
@@ -76,6 +78,7 @@ internal fun CollectionHeader(
     listCorner: Dp,
     buttons: @Composable () -> Unit,
     coverSize: Dp = 262.dp,
+    pageCover: PageCover,
     titleField: (@Composable () -> Unit)? = null,
     cover: @Composable (Modifier) -> Unit
 ) {
@@ -91,6 +94,7 @@ internal fun CollectionHeader(
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 14.dp)
                     .then(flight.modifier)
+                    .then(pageCover.modifier())
                     .size(coverSize)
                     .clip(RoundedCornerShape(flight.corner))
             )

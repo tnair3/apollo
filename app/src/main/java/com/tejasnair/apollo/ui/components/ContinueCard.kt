@@ -57,6 +57,8 @@ private const val CHANGE_MILLIS = 450
 /** The player's position comes in once a second, so the progress line takes that long to reach each one. */
 private const val UPDATE_MILLIS = 1000
 
+private val CoverCorner = 20.dp
+
 /** A bigger change than this is a jump, instead of the song playing on. */
 private const val PROGRESS_JUMP = 0.01f
 
@@ -116,7 +118,15 @@ private fun CardContent(
         }
     }
 
-    fun continuePlaying() = playbackViewModel.continueQueue(item.songs, item.index, item.positionMs, item.source)
+    fun continuePlaying(fillsLater: Boolean = false) =
+        playbackViewModel.continueQueue(item.songs, item.index, item.positionMs, item.source, fillsLater)
+
+    val isVinyl = item.sideName != null
+    val cardCover = CardCover(item.coverAt(index), item.playlist, isVinyl)
+    // A playlist without a cover of its own shows a collage
+    val path = if (item.playlist == null) cardCover.path else item.playlist.playlist.playlistArtUri
+    val pageCover = rememberPageCover(path, CoverCorner) { CardArt(cardCover, it.background(colours.surfaceVariant)) }
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
 
     Column(
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -132,13 +142,14 @@ private fun CardContent(
             .glowAndDots(colours.primary, showGlow = false, reach = 190.dp)
             .border(1.dp, if (isBlack) colours.outlineVariant else colours.primary.copy(alpha = 0.25f), shape)
             .clickable(onClickLabel = "Open the player") {
-                if (!isLoaded) continuePlaying()
-                onOpenPlayer()
+                launcher.open(pageCover, picture = if (isVinyl) item.cover else song.songArtUri, isVinyl = isVinyl) {
+                    if (!isLoaded) continuePlaying(fillsLater = true)
+                }
             }
             .padding(18.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(item, index)
+            Cover(cardCover, pageCover.modifier())
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (isPlaying) "now playing" else "continue listening",
@@ -261,25 +272,25 @@ private fun Titles(titles: CardTitles) {
 private data class CardCover(val path: String?, val playlist: PlaylistSummary?, val isVinyl: Boolean)
 
 @Composable
-private fun Cover(item: ContinueListening, index: Int) {
+private fun Cover(cover: CardCover, modifier: Modifier) {
     Crossfade(
-        targetState = CardCover(item.coverAt(index), item.playlist, isVinyl = item.sideName != null),
+        targetState = cover,
         animationSpec = tween(CHANGE_MILLIS),
         label = "cardCover",
-        modifier = Modifier
+        modifier = modifier
             .size(104.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(CoverCorner))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-    ) { cover ->
-        if (cover.playlist != null) {
-            PlaylistCover(cover.playlist, Modifier.fillMaxSize())
-        } else {
-            CoverImage(
-                path = cover.path,
-                loadSize = COVER_PX,
-                placeholder = if (cover.isVinyl) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
+    ) { shown -> CardArt(shown, Modifier.fillMaxSize()) }
+}
+
+@Composable
+private fun CardArt(cover: CardCover, modifier: Modifier) {
+    if (cover.playlist != null) PlaylistCover(cover.playlist, modifier)
+    else CoverImage(
+        path = cover.path,
+        loadSize = COVER_PX,
+        placeholder = if (cover.isVinyl) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
+        modifier = modifier
+    )
 }
