@@ -37,6 +37,12 @@ internal fun Modifier.growWidth(progress: () -> Float): Modifier = clipToBounds(
     layout(between(0, placeable.width, progress()), placeable.height) { placeable.place(0, 0) }
 }
 
+/** The opposite of [growWidth], which only cuts anything off once it has started. */
+internal fun Modifier.shrinking(progress: () -> Float): Modifier = graphicsLayer { clip = progress() > 0f }.layout { child, limits ->
+    val placeable = child.measure(limits)
+    layout(between(placeable.width, 0, progress()), placeable.height) { placeable.place(0, 0) }
+}
+
 /** Fades from one thing to another in the same place, while its height moves from one's to the other's. */
 @Composable
 internal fun Morph(progress: () -> Float, from: (@Composable () -> Unit)?, to: (@Composable () -> Unit)?) {

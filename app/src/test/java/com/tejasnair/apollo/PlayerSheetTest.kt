@@ -1,20 +1,25 @@
 package com.tejasnair.apollo
 
 import com.tejasnair.apollo.ui.components.PlayerPosition
-import com.tejasnair.apollo.ui.components.artFrame
 import com.tejasnair.apollo.ui.components.borderFade
-import com.tejasnair.apollo.ui.components.coverProgress
+import com.tejasnair.apollo.ui.components.coverPlace
+import com.tejasnair.apollo.ui.components.detailsFade
 import com.tejasnair.apollo.ui.components.dragPlayer
 import com.tejasnair.apollo.ui.components.fullPlayerFade
+import com.tejasnair.apollo.ui.components.isEnoughSeen
+import com.tejasnair.apollo.ui.components.miniCard
 import com.tejasnair.apollo.ui.components.miniPlayerFade
+import com.tejasnair.apollo.ui.components.pageFade
 import com.tejasnair.apollo.ui.components.playerFrame
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.tejasnair.apollo.ui.components.partedFade
 import com.tejasnair.apollo.ui.components.pinchCorner
 import com.tejasnair.apollo.ui.components.pinchTravel
+import com.tejasnair.apollo.ui.components.risingFrame
 import com.tejasnair.apollo.ui.components.stillJoined
 import com.tejasnair.apollo.ui.components.settlePlayer
+import com.tejasnair.apollo.ui.components.shouldHideSheet
 import com.tejasnair.apollo.ui.components.shouldSwipeAway
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -135,15 +140,6 @@ class PlayerSheetTest {
     }
 
     @Test
-    fun cover_fliesFromTheMiniPlayerToTheLargeCover() {
-        val small = Rect(20f, 20f, 120f, 120f)
-        val large = Rect(60f, 200f, 1020f, 1160f)
-        assertEquals(small, artFrame(0f, small, large))
-        assertEquals(large, artFrame(1f, small, large))
-        assertEquals(Rect(40f, 110f, 570f, 640f), artFrame(0.5f, small, large))
-    }
-
-    @Test
     fun player_endsFillingTheScreen() {
         val frame = playerFrame(1f, card, screen, cornerPx = 84f)
         assertEquals(0f, frame.left, 0f)
@@ -151,6 +147,14 @@ class PlayerSheetTest {
         assertEquals(2400f, frame.height, 0f)
         assertEquals(1f, frame.scale, 0f)
         assertEquals(0f, frame.corner, 0f)
+    }
+
+    @Test
+    fun songSheet_closesWhenPulledFarOrFlickedDown() {
+        assertTrue(shouldHideSheet(0.5f, 0f))
+        assertTrue(shouldHideSheet(0.1f, 900f))
+        assertFalse(shouldHideSheet(0.1f, 100f))
+        assertFalse(shouldHideSheet(0.5f, -900f))
     }
 
     @Test
@@ -170,10 +174,32 @@ class PlayerSheetTest {
     }
 
     @Test
-    fun cover_leadsTheCard() {
-        assertEquals(0f, coverProgress(0f), 0f)
-        assertEquals(1f, coverProgress(1f), 0.0001f)
-        assertTrue(coverProgress(0.6f) > 0.6f)
+    fun cover_liftsBeforeItOpensOut() {
+        val small = Rect(20f, 2000f, 120f, 2100f)
+        val large = Rect(60f, 200f, 1020f, 1160f)
+        assertEquals(small, coverPlace(0f, 0f, small, large))
+        assertEquals(large, coverPlace(1f, 1f, small, large))
+        val onTheWay = coverPlace(lift = 0.6f, bloom = 0.3f, small, large)
+        assertEquals(358f, onTheWay.width, 0.01f)
+        assertEquals(1228f, onTheWay.center.y, 0.01f)
+        assertTrue(onTheWay.left > 0f)
+    }
+
+    @Test
+    fun cover_neverGetsSmallerThanTheMiniPlayers() {
+        val small = Rect(20f, 2000f, 120f, 2100f)
+        val large = Rect(60f, 200f, 1020f, 1160f)
+        val flungShut = coverPlace(lift = -0.1f, bloom = -0.3f, small, large)
+        assertEquals(100f, flungShut.width, 0.01f)
+        assertEquals(100f, flungShut.height, 0.01f)
+    }
+
+    @Test
+    fun songSheet_bringsInTheBackgroundThenTheDetails() {
+        assertEquals(0f, pageFade(0f), 0f)
+        assertEquals(1f, pageFade(0.6f), 0.0001f)
+        assertEquals(0f, detailsFade(0.4f), 0f)
+        assertEquals(1f, detailsFade(1f), 0f)
     }
 
     @Test
@@ -181,5 +207,32 @@ class PlayerSheetTest {
         assertEquals(1f, borderFade(0f), 0f)
         assertEquals(0.5f, borderFade(0.15f), 0.0001f)
         assertEquals(0f, borderFade(0.3f), 0f)
+    }
+
+    @Test
+    fun theCard_isNeverEmpty_evenOnceTheQueueIsDismissed() {
+        val full = Size(1000f, 2000f)
+        val seen = Rect(20f, 1700f, 980f, 1900f)
+        assertEquals(seen, miniCard(seen, full))
+        assertEquals(miniCard(null, full), miniCard(Rect(20f, 1900f, 980f, 1900f), full))
+        assertTrue(miniCard(null, full).height > 0f)
+    }
+
+    @Test
+    fun aRisingPlayer_comesUpFromTheBottom() {
+        val full = Size(350f, 700f)
+        assertEquals(700f, risingFrame(0f, full, cornerPx = 32f).top, 0.01f)
+        assertEquals(0f, risingFrame(1f, full, cornerPx = 32f).top, 0.01f)
+        assertEquals(0f, risingFrame(1f, full, cornerPx = 32f).corner, 0.01f)
+        assertEquals(1f, risingFrame(0.5f, full, cornerPx = 32f).scale, 0.01f)
+    }
+
+    @Test
+    fun aCover_hasToBeMostlyOnTheScreen_toOpenFrom() {
+        val whole = Rect(0f, -100f, 200f, 100f)
+        assertTrue(isEnoughSeen(seen = Rect(0f, 0f, 200f, 100f), whole = whole))
+        assertFalse(isEnoughSeen(seen = Rect(0f, 0f, 200f, 50f), whole = whole))
+        assertFalse(isEnoughSeen(seen = Rect.Zero, whole = whole))
+        assertFalse(isEnoughSeen(seen = Rect.Zero, whole = Rect.Zero))
     }
 }

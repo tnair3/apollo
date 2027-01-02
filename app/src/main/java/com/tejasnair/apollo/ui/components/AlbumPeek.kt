@@ -30,12 +30,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.data.model.AlbumSummary
 import com.tejasnair.apollo.data.model.coverUri
 
@@ -105,10 +103,8 @@ fun AlbumPeek(state: AlbumPeekState) {
                     .padding(12.dp)
                     .width(coverSize)
             ) {
-                AsyncImage(
-                    model = album.coverUri,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                CoverImage(
+                    path = album.coverUri,
                     modifier = Modifier
                         .size(coverSize)
                         .clip(RoundedCornerShape(26.dp))

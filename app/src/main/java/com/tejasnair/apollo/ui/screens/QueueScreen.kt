@@ -1,6 +1,6 @@
 package com.tejasnair.apollo.ui.screens
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,7 +41,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -69,13 +70,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.PlayingBars
 import com.tejasnair.apollo.ui.components.UndoBar
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -349,10 +351,8 @@ private fun QueueRow(
                 )
                 .padding(start = 9.dp, end = 4.dp)
         ) {
-            AsyncImage(
-                model = song.songArtUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            CoverImage(
+                path = song.songArtUri,
                 modifier = Modifier
                     .size(48.dp)
                     .clip(if (kind == RowKind.CURRENT) CircleShape else RoundedCornerShape(13.dp))
@@ -460,13 +460,18 @@ internal fun SwipeToRemove(
     content: @Composable () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
+    val remove by rememberUpdatedState(onRemove)
+    // Follows the finger straight away. Waiting even a moment would let the last movement land after the
+    // row is let go, which would stop it from sliding off or back
+    var offset by remember { mutableFloatStateOf(0f) }
+    var settling by remember { mutableStateOf<Job?>(null) }
     var width by remember { mutableIntStateOf(0) }
     val threshold = with(LocalDensity.current) { 110.dp.toPx() }
     val flingSpeed = with(LocalDensity.current) { 1200.dp.toPx() }
 
     Box(modifier = modifier.onSizeChanged { width = it.width }) {
-        if (offset.value < 0f) {
+        val isMoved by remember { derivedStateOf { offset < 0f } }
+        if (isMoved) {
             Box(
                 contentAlignment = Alignment.CenterEnd,
                 modifier = Modifier
@@ -486,19 +491,21 @@ internal fun SwipeToRemove(
 
         Box(
             modifier = Modifier
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .offset { IntOffset(offset.roundToInt(), 0) }
                 .draggable(
                     enabled = enabled,
                     orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        scope.launch { offset.snapTo((offset.value + delta).coerceAtMost(0f)) }
-                    },
+                    state = rememberDraggableState { delta -> offset = (offset + delta).coerceAtMost(0f) },
+                    onDragStarted = { settling?.cancel() },
                     onDragStopped = { velocity ->
-                        if (offset.value < -threshold || velocity < -flingSpeed) {
-                            offset.animateTo(-width.toFloat(), tween(180))
-                            onRemove()
-                        } else {
-                            offset.animateTo(0f)
+                        val isRemoved = offset < -threshold || velocity < -flingSpeed
+                        settling = scope.launch {
+                            if (isRemoved) {
+                                animate(offset, -width.toFloat(), animationSpec = tween(180)) { value, _ -> offset = value }
+                                remove()
+                            } else {
+                                animate(offset, 0f) { value, _ -> offset = value }
+                            }
                         }
                     }
                 )

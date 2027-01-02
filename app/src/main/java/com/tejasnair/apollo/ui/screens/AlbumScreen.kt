@@ -17,15 +17,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.PinType
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.model.coverUri
 import com.tejasnair.apollo.ui.components.AlbumGridCorner
+import com.tejasnair.apollo.ui.components.COVER_PX
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.DeleteConfirmationDialog
 import com.tejasnair.apollo.ui.components.DiscHeader
 import com.tejasnair.apollo.ui.components.LocalDockPadding
@@ -38,7 +38,8 @@ import com.tejasnair.apollo.ui.components.albumCoverKey
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
-import com.tejasnair.apollo.ui.components.rememberCoverRequest
+import com.tejasnair.apollo.ui.components.rememberPageCover
+import com.tejasnair.apollo.ui.components.rememberPlayerLauncher
 import com.tejasnair.apollo.ui.navigation.openAlbum
 import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.theme.rememberArtworkSeed
@@ -79,9 +80,19 @@ fun AlbumScreen(
         else if (hasLoaded && !isLeaving) navController.navigateUp()
     }
 
-    fun play(queue: List<Song>) {
-        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.album(albumName, albumArtist))
-        onOpenPlayer()
+    val pageCover = rememberPageCover(cover, PageCoverCorner) { modifier ->
+        CoverImage(
+            path = cover,
+            loadSize = COVER_PX,
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+    }
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
+
+    fun play(queue: List<Song>) = launcher.open(pageCover, picture = queue.first().songArtUri) {
+        playbackViewModel.playSong(
+            queue.first(), queue, source = QueueSource.album(albumName, albumArtist), fillsLater = true
+        )
     }
 
     SongTheme(seed = rememberArtworkSeed(cover)) {
@@ -107,6 +118,7 @@ fun AlbumScreen(
                         glowCovers = listOfNotNull(cover),
                         coverKey = albumCoverKey(albumName, albumArtist),
                         listCorner = AlbumGridCorner,
+                        pageCover = pageCover,
                         buttons = {
                             AlbumButtons(
                                 isPinned = isPinned,
@@ -119,10 +131,10 @@ fun AlbumScreen(
                             )
                         }
                     ) { modifier ->
-                        AsyncImage(
-                            model = rememberCoverRequest(cover),
+                        CoverImage(
+                            path = cover,
                             contentDescription = "Album cover",
-                            contentScale = ContentScale.Crop,
+                            loadSize = COVER_PX,
                             modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }

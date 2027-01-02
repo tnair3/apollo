@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.tejasnair.apollo.data.model.AppColours
 import com.tejasnair.apollo.data.model.AppTheme
@@ -83,16 +84,27 @@ internal fun SongTheme(
     )
 }
 
+/** Colours everything inside in the favourites pink, whichever app colours are chosen. */
+@Composable
+internal fun FavouritesTheme(content: @Composable () -> Unit) {
+    val black = LocalAppearance.current.theme == AppTheme.BLACK
+    MaterialTheme(
+        colorScheme = rememberSeedScheme(FavouritePink.toArgb(), black).copy(primary = FavouritePink),
+        typography = Typography,
+        content = content
+    )
+}
+
 /** The current song's colours, for marking it in a list that keeps the app's colours. */
 @Composable
 internal fun currentSongColours(): ColorScheme =
     rememberSeedScheme(LocalSongSeed.current, LocalAppearance.current.theme == AppTheme.BLACK, tinted = true)
 
-/** Follows the player colours setting: the current song, or the same colours as the app. */
+/** Follows the player colours setting: the current song, or [seed], or the same colours as the app. */
 @Composable
-internal fun PlayerTheme(content: @Composable () -> Unit) {
-    if (LocalAppearance.current.playerColours == PlayerColours.REACTIVE) {
-        SongTheme(content = content)
+internal fun PlayerTheme(seed: Int? = null, content: @Composable () -> Unit) {
+    if (LocalAppearance.current.shownPlayerColours == PlayerColours.REACTIVE) {
+        SongTheme(seed = seed ?: LocalSongSeed.current, content = content)
     } else {
         content()
     }

@@ -36,8 +36,10 @@ import com.tejasnair.apollo.ui.components.StatusBarFade
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
+import com.tejasnair.apollo.ui.components.rememberPlayerLauncher
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.navigation.openAlbum
+import com.tejasnair.apollo.ui.theme.FavouritesTheme
 import com.tejasnair.apollo.ui.theme.ThemedScreen
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
@@ -62,57 +64,64 @@ fun FavouritesScreen(
         tabRetaps.filter { it == BottomTab.FAVOURITES }.collectLatest { listState.animateScrollToItem(0) }
     }
 
-    fun play(queue: List<Song>) {
-        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.Favourites)
-        onOpenPlayer()
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
+
+    fun play(queue: List<Song>) = launcher.open(cover = null, picture = queue.first().songArtUri) {
+        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.Favourites, fillsLater = true)
     }
 
-    ThemedScreen {
-        if (songs.isEmpty()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                FavouritesHeader(songs)
-                EmptyLibrary(
-                    imageId = R.drawable.song_favourite_none,
-                    primaryText = "No Favourites",
-                    secondaryText = "Tap the heart on any song"
-                )
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = LocalDockPadding.current)
-            ) {
-                item(key = "header") {
-                    Column {
-                        FavouritesHeader(songs)
-                        Box(modifier = Modifier.padding(horizontal = 14.dp)) {
-                            PlayAndShuffle(
-                                enabled = true,
-                                onPlay = { play(songs) },
-                                onShuffle = { play(songs.shuffled()) }
-                            )
-                        }
-                    }
-                }
-                items(songs, key = { it.songId }) { song ->
-                    SongCard(
-                        song = song,
-                        isCurrent = song.songId == playbackViewModel.currentSongId,
-                        isPlaying = playbackViewModel.isPlaying,
-                        onClick = { selectedSongId = song.songId },
-                        modifier = Modifier
-                            .animateItem()
-                            .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+    FavouritesTheme {
+        ThemedScreen {
+            if (songs.isEmpty()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    FavouritesHeader(songs)
+                    EmptyLibrary(
+                        imageId = R.drawable.song_favourite_none,
+                        primaryText = "No Favourites",
+                        secondaryText = "Tap the heart on any song"
                     )
                 }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = LocalDockPadding.current)
+                ) {
+                    item(key = "header") {
+                        Column {
+                            FavouritesHeader(songs)
+                            Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+                                PlayAndShuffle(
+                                    enabled = true,
+                                    onPlay = { play(songs) },
+                                    onShuffle = { play(songs.shuffled()) }
+                                )
+                            }
+                        }
+                    }
+                    items(songs, key = { it.songId }) { song ->
+                        SongCard(
+                            song = song,
+                            isCurrent = song.songId == playbackViewModel.currentSongId,
+                            isPlaying = playbackViewModel.isPlaying,
+                            onClick = { selectedSongId = song.songId },
+                            showFavourite = false,
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+                        )
+                    }
+                }
+                StatusBarFade(amount = { listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat() })
             }
-            StatusBarFade(amount = { listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat() })
         }
     }
 
-    // Closes by itself if the song stops being a favourite
-    songs.find { it.songId == selectedSongId }?.let { song ->
+    // Closes by itself if the song stops being a favourite, which takes it out of the list
+    val selectedSong = songs.find { it.songId == selectedSongId }
+    var lastSelected by remember { mutableStateOf<Song?>(null) }
+    LaunchedEffect(selectedSong) { if (selectedSong != null) lastSelected = selectedSong.copy(isFavourite = false) }
+    (selectedSong ?: lastSelected?.takeIf { it.songId == selectedSongId })?.let { song ->
         SongSheet(
             song = song,
             playlist = songs,
@@ -122,7 +131,8 @@ fun FavouritesScreen(
             onDelete = { libraryViewModel.deleteSong(it) },
             onDismiss = { selectedSongId = null },
             onOpenPlayer = onOpenPlayer,
-            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
+            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) },
+            isOpen = selectedSong != null
         )
     }
 }

@@ -63,6 +63,8 @@ import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
 import com.tejasnair.apollo.ui.components.playlistCoverKey
+import com.tejasnair.apollo.ui.components.rememberPageCover
+import com.tejasnair.apollo.ui.components.rememberPlayerLauncher
 import com.tejasnair.apollo.ui.navigation.openAlbum
 import com.tejasnair.apollo.ui.navigation.openPlaylistPicker
 import com.tejasnair.apollo.ui.viewmodel.LibraryViewModel
@@ -156,9 +158,11 @@ private fun PlaylistPage(
         isEditing = !isEditing
     }
 
-    fun play(queue: List<Song>) {
-        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.playlist(id))
-        onOpenPlayer()
+    val pageCover = rememberPageCover(playlist.playlistArtUri, PageCoverCorner) { PlaylistCover(summary, it) }
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
+
+    fun play(queue: List<Song>) = launcher.open(pageCover, picture = queue.first().songArtUri) {
+        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.playlist(id), fillsLater = true)
     }
 
     fun remove(song: Song) = libraryViewModel.removeSongFromPlaylist(song.songId, id) { removed = it }
@@ -187,6 +191,7 @@ private fun PlaylistPage(
                     glowCovers = playlist.playlistArtUri?.let { listOf(it) } ?: summary.covers,
                     coverKey = playlistCoverKey(id),
                     listCorner = PlaylistRowCorner,
+                    pageCover = pageCover,
                     coverSize = 236.dp,
                     buttons = {
                         CollectionButtons(

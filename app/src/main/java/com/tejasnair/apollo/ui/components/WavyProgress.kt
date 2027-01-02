@@ -1,6 +1,8 @@
 package com.tejasnair.apollo.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -33,12 +36,14 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 private const val WAVE_MILLIS = 1400f
 
-/** A progress line that ripples while [isPlaying], and lies flat when paused. */
+/** A progress line that ripples back from its end while [isPlaying], and lies flat when paused. */
 @Composable
 fun WavyProgress(
     progress: () -> Float,
@@ -88,7 +93,7 @@ fun WavyProgress(
             )
         }
 
-        fun waveY(x: Float) = middle + waveAmplitude * sin(((x / wave - phase) * 2 * PI).toFloat())
+        fun waveY(x: Float) = middle + waveAmplitude * sin(((x / wave + phase) * 2 * PI).toFloat())
 
         path.rewind()
         path.moveTo(start, waveY(start))
@@ -119,6 +124,12 @@ fun WavyProgress(
 internal fun seekFraction(x: Float, width: Int): Float =
     if (width <= 0) 0f else (x / width).coerceIn(0f, 1f)
 
+/** Further than a song plays between updates, so the bar glides there instead of jumping. */
+private const val GLIDE_FROM_MILLIS = 1500f
+
+/** Whether the bar should glide between two places, from 0 to 1, or just be moved along. */
+internal fun glides(from: Float, to: Float, durationMs: Long): Boolean = abs(to - from) * durationMs > GLIDE_FROM_MILLIS
+
 /** The player's seek bar. Tap or drag to seek. Playback only moves when the finger lifts. */
 @Composable
 fun WavySlider(
@@ -134,12 +145,25 @@ fun WavySlider(
     val playedFraction = if (durationMs > 0) (positionMs / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     val shownFraction = dragFraction ?: playedFraction
 
+    val scope = rememberCoroutineScope()
+    val bar = remember { Animatable(playedFraction) }
+    // Before the length is known there is nowhere to glide from
+    var hadLength by remember { mutableStateOf(durationMs > 0) }
+    LaunchedEffect(playedFraction, durationMs) {
+        if (hadLength && glides(bar.value, playedFraction, durationMs)) {
+            bar.animateTo(playedFraction, spring(dampingRatio = 1f, stiffness = 300f, visibilityThreshold = 0.0005f))
+        } else {
+            bar.snapTo(playedFraction)
+        }
+        hadLength = durationMs > 0
+    }
+
     fun seekTo(fraction: Float) {
         if (durationMs > 0) onSeek((fraction * durationMs).toLong())
     }
 
     WavyProgress(
-        progress = { dragFraction ?: playedFraction },
+        progress = { dragFraction ?: bar.value },
         isPlaying = isPlaying && dragFraction == null,
         colour = colour,
         trackColour = trackColour,
@@ -157,8 +181,12 @@ fun WavySlider(
                 detectHorizontalDragGestures(
                     onDragStart = { offset -> dragFraction = seekFraction(offset.x, size.width) },
                     onDragEnd = {
-                        dragFraction?.let(::seekTo)
-                        dragFraction = null
+                        val fraction = dragFraction
+                        if (fraction != null) {
+                            seekTo(fraction)
+                            // It is already where the finger left it
+                            scope.launch { try { bar.snapTo(fraction) } finally { dragFraction = null } }
+                        }
                     },
                     onDragCancel = { dragFraction = null }
                 ) { change, _ ->

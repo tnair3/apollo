@@ -14,6 +14,8 @@ enum class BottomTab(val route: String, val label: String, val iconRes: Int) {
     }
 }
 
+const val UPLOAD_ROUTE = "upload"
+const val SETTINGS_ROUTE = "settings"
 const val ALBUM_ROUTE = "album/{albumName}/{albumArtist}"
 const val PLAYLIST_ROUTE = "playlist/{playlistId}"
 const val PLAYLIST_PICKER_ROUTE = "playlist/{playlistId}/add"
@@ -22,7 +24,7 @@ const val VINYL_EDITOR_ROUTE = "vinyl/{vinylId}/edit"
 const val NEW_VINYL_ROUTE = "new-vinyl"
 
 /** Pages with their own controls at the bottom, or nothing to do with playback. */
-private val routesWithoutDock = setOf("settings", "upload", PLAYLIST_PICKER_ROUTE, VINYL_EDITOR_ROUTE, NEW_VINYL_ROUTE)
+private val routesWithoutDock = setOf(SETTINGS_ROUTE, UPLOAD_ROUTE, PLAYLIST_PICKER_ROUTE, VINYL_EDITOR_ROUTE, NEW_VINYL_ROUTE)
 
 fun showsDock(route: String?): Boolean = route != null && route !in routesWithoutDock
 

@@ -151,6 +151,65 @@ class RowDragTest {
         assertTrue(abs(list.find("song0")!!.top - (1000 - 58)) <= 1)
     }
 
+    /** Pins on Home, where every third one is wider. */
+    private fun widthOf(pin: String) = if (pin.removePrefix("pin").toInt() % 3 == 0) 173 else 142
+
+    private fun pinDrag(list: () -> ListPlaces, pins: List<String>, dragged: String) =
+        ListDrag<String>(spaceOf = { key -> list().find(key)?.height?.toFloat() }, keyOf = { it })
+            .apply { start(pins, dragged) }
+
+    @Test
+    fun aPinStaysUnderTheFinger_whenTheyAreNotTheSameWidth() {
+        val pins = List(14) { "pin$it" }
+        repeat(20) { seed ->
+            lateinit var list: FakeList
+            val order = pinDrag({ list }, pins, "pin3")
+            list = FakeList(700) { order.draft!!.map { it to widthOf(it) } }
+            dragAbout(list, "pin3", order, { order.draft!! }, seed)
+        }
+    }
+
+    @Test
+    fun aPinHeldStill_doesNotSwitchBetweenTwoPlaces() {
+        val pins = List(4) { "pin$it" }
+        for (finger in 0..500 step 5) {
+            lateinit var list: FakeList
+            val order = pinDrag({ list }, pins, "pin1")
+            list = FakeList(700) { order.draft!!.map { it to widthOf(it) } }
+            val drag = RowDrag(list)
+            drag.start("pin1")
+            drag.move(finger - 173f)
+            val orders = List(6) {
+                drag.onFrame(scrollStep = 0f, edge = 40f, mover = order)
+                list.layOut()
+                order.draft
+            }
+            assertEquals(1, orders.drop(1).toSet().size)
+        }
+    }
+
+    @Test
+    fun aPinHeldAtTheEdge_goesAllTheWayAlongTheRow() {
+        val pins = List(14) { "pin$it" }
+        lateinit var list: FakeList
+        val order = pinDrag({ list }, pins, "pin0")
+        list = FakeList(700) { order.draft!!.map { it to widthOf(it) } }
+        val drag = RowDrag(list)
+        drag.start("pin0")
+        drag.move(650f)
+        repeat(400) {
+            drag.onFrame(scrollStep = 12f, edge = 40f, mover = order)
+            list.layOut()
+        }
+        assertEquals("pin0", order.draft!!.last())
+        drag.move(-900f)
+        repeat(400) {
+            drag.onFrame(scrollStep = 12f, edge = 40f, mover = order)
+            list.layOut()
+        }
+        assertEquals(pins, order.draft)
+    }
+
     @Test
     fun lettingGo_startsFromWhereTheRowIsDrawn() {
         val order = ListDrag<String> { it }.apply { start(listOf("a", "b", "c"), "b") }

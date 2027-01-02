@@ -27,9 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,9 +50,11 @@ import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.SideSummary
 import com.tejasnair.apollo.data.model.Song
 import com.tejasnair.apollo.data.model.VinylSummary
+import com.tejasnair.apollo.ui.components.PlayPauseIcon
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
 import com.tejasnair.apollo.ui.components.formatTime
 import com.tejasnair.apollo.ui.components.holdWhileClosing
+import com.tejasnair.apollo.ui.components.rememberStepMotion
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.apollo.ui.viewmodel.QueueSource
 
@@ -74,6 +74,7 @@ internal fun VinylPlayerPage(
     playbackViewModel: PlaybackViewModel,
     onClose: () -> Unit,
     onOpenTracks: () -> Unit,
+    winder: SideWinder,
     spin: MutableFloatState,
     labelAlpha: () -> Float,
     onLabelPositioned: (LayoutCoordinates?) -> Unit
@@ -90,11 +91,9 @@ internal fun VinylPlayerPage(
     val lengths = songs.map { it.duration }
     val length = lengths.sum()
 
-    val winder = remember { SideWinder() }
-    var playsAfterWinding by remember { mutableStateOf(false) }
     val hasFinished = holdWhileClosing(isLoaded, playbackViewModel.hasFinished) && next == null && !winder.isWinding
     // The music pauses while winding, but the buttons shouldn't flicker
-    val isPlaying = if (winder.isWinding) playsAfterWinding else playbackViewModel.isPlaying && flipping == null
+    val isPlaying = if (winder.isWinding) winder.playsAfter else playbackViewModel.isPlaying && flipping == null
 
     val playingTrack = holdWhileClosing(isLoaded, playbackViewModel.currentQueueIndex).coerceAtLeast(0)
     val time = when {
@@ -125,8 +124,8 @@ internal fun VinylPlayerPage(
 
     suspend fun wind(direction: Int) {
         if (winder.isWinding) return // The other button is already held
-        playsAfterWinding = playbackViewModel.startWinding()
-        winder.wind(direction, fromMs = time, lengthMs = length) { endWinding(it, playsAfterWinding) }
+        winder.playsAfter = playbackViewModel.startWinding()
+        winder.wind(direction, fromMs = time, lengthMs = length) { endWinding(it, winder.playsAfter) }
     }
 
     fun step(deltaMs: Long) =
@@ -145,7 +144,7 @@ internal fun VinylPlayerPage(
             .safeDrawingPadding()
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
     ) {
-        TopRow(title = summary.vinyl.title, onClose = onClose) { choose ->
+        TopRow(onClose = onClose) { choose ->
             StyledDropdownItem(R.drawable.options_delete, "Dismiss playback", tint = MaterialTheme.colorScheme.error) {
                 choose {
                     playbackViewModel.dismissQueue()
@@ -192,8 +191,8 @@ internal fun VinylPlayerPage(
 
         val song = songs.getOrNull(track)
         SideInfo(
-            place = if (hasFinished) "${summary.vinyl.title} · ${songs.size} of ${songs.size} played"
-            else "$sideName · track ${track + 1} of ${songs.size}",
+            vinylTitle = summary.vinyl.title,
+            place = if (hasFinished) "${songs.size} of ${songs.size} played" else "track ${track + 1} of ${songs.size}",
             title = if (hasFinished) "end of $sideName" else song?.title.orEmpty(),
             detail = when {
                 !hasFinished -> song?.artists.orEmpty()
@@ -225,16 +224,22 @@ internal fun VinylPlayerPage(
 }
 
 @Composable
-private fun SideInfo(place: String, title: String, detail: String, modifier: Modifier) {
+private fun SideInfo(vinylTitle: String, place: String, title: String, detail: String, modifier: Modifier) {
     val colours = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = place,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-            color = colours.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row {
+            val style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp)
+            // A long title is cut short rather than the place
+            Text(
+                text = vinylTitle,
+                style = style,
+                color = colours.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Text(text = " · $place", style = style, color = colours.primary, maxLines = 1)
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
@@ -343,11 +348,13 @@ private fun SideButtons(
                 colour = colours.surfaceContainerHigh,
                 contentColour = colours.onSurface,
                 onClick = onRestart,
+                turn = -360f,
                 enabled = enabled,
                 modifier = Modifier.weight(1f)
             )
             SideButton(
-                iconRes = if (isPlaying) R.drawable.song_pause else R.drawable.song_play,
+                iconRes = null,
+                icon = { PlayPauseIcon(isPlaying, null, if (isNextUp) colours.onSecondaryContainer else colours.onPrimary, it) },
                 label = when {
                     isPlaying -> "Lift the needle"
                     hasFinished -> "Play $sideName again"
@@ -388,6 +395,7 @@ private fun SideButtons(
                     colour = colours.secondaryContainer,
                     contentColour = colours.onSecondaryContainer,
                     onClick = { onFlip(previousSide, true) },
+                    turn = -180f,
                     enabled = enabled,
                     modifier = Modifier.weight(1f)
                 )
@@ -399,6 +407,7 @@ private fun SideButtons(
                     colour = if (hasFinished) colours.primary else colours.secondaryContainer,
                     contentColour = if (hasFinished) colours.onPrimary else colours.onSecondaryContainer,
                     onClick = { onFlip(nextSide, false) },
+                    turn = 180f,
                     enabled = enabled,
                     modifier = Modifier.weight(1f)
                 )
@@ -407,10 +416,13 @@ private fun SideButtons(
     }
 }
 
-/** [label] is what screen readers say. [text] is a small line and a larger one, or null for only the icon. */
+/**
+ * [label] is what screen readers say. [text] is a small line and a larger one, or null for only the icon.
+ * [icon] replaces [iconRes]. [turn] is how many degrees the icon turns with each tap.
+ */
 @Composable
 private fun SideButton(
-    iconRes: Int,
+    iconRes: Int?,
     label: String,
     shape: Shape,
     colour: Color,
@@ -420,8 +432,12 @@ private fun SideButton(
     modifier: Modifier,
     text: Pair<String, String>? = null,
     isMirrored: Boolean = false,
-    iconSize: Int = 23
+    iconSize: Int = 23,
+    turn: Float = 0f,
+    icon: (@Composable (Modifier) -> Unit)? = null
 ) {
+    val turns = rememberStepMotion()
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -429,16 +445,23 @@ private fun SideButton(
             .fillMaxHeight()
             .clip(shape)
             .background(colour)
-            .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, onClickLabel = label, role = Role.Button) {
+                if (turn != 0f) turns.step()
+                onClick()
+            }
             .padding(horizontal = 12.dp)
     ) {
-        Icon(
+        if (icon != null) icon(Modifier.size(iconSize.dp).semantics { contentDescription = label })
+        if (iconRes != null) Icon(
             painter = painterResource(iconRes),
             contentDescription = if (text == null) label else null,
             tint = contentColour,
             modifier = Modifier
                 .size(iconSize.dp)
-                .graphicsLayer { scaleX = if (isMirrored) -1f else 1f }
+                .graphicsLayer {
+                    scaleX = if (isMirrored) -1f else 1f
+                    rotationZ = turns.value * turn
+                }
         )
         if (text != null) {
             Spacer(Modifier.width(11.dp))

@@ -47,6 +47,7 @@ import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.AppColours
 import com.tejasnair.apollo.data.model.AppTheme
 import com.tejasnair.apollo.data.model.Appearance
+import com.tejasnair.apollo.data.model.ClockFormat
 import com.tejasnair.apollo.data.model.PlayerColours
 import com.tejasnair.apollo.ui.components.PageHeader
 import com.tejasnair.apollo.ui.components.PillGroup
@@ -105,7 +106,8 @@ fun SettingsScreen(
             PageHeader(
                 path = "~/settings",
                 title = "make it yours",
-                onBack = { navController.navigateUp() }
+                onBack = { navController.navigateUp() },
+                iconRes = R.drawable.nav_settings
             )
 
             SettingsSection(title = "appearance") {
@@ -137,6 +139,13 @@ fun SettingsScreen(
                         context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/tnair3/apollo".toUri()))
                     }
                 )
+                LinkRow(
+                    label = "Portfolio",
+                    detail = "byt3",
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, "https://byt3.uk/".toUri()))
+                    }
+                )
             }
         }
     }
@@ -149,13 +158,13 @@ private fun AppearanceControls(appearance: Appearance, viewModel: SettingsViewMo
     }
 
     AppearanceOption(
-        label = "Player colours",
-        options = listOf("Reactive", "Match app"),
-        selectedIndex = appearance.playerColours.ordinal,
-        onSelected = { viewModel.setPlayerColours(PlayerColours.entries[it]) },
-        description = when (appearance.playerColours) {
-            PlayerColours.REACTIVE -> "The player follows the current song"
-            PlayerColours.MATCH_APP -> "The player matches the rest of the app"
+        label = "Theme",
+        options = listOf("Dark", "Black"),
+        selectedIndex = appearance.theme.ordinal,
+        onSelected = { viewModel.setTheme(AppTheme.entries[it]) },
+        description = when (appearance.theme) {
+            AppTheme.DARK -> "Near-black with colour glows and filled cards"
+            AppTheme.BLACK -> "Pure black with outlined cards and no glows"
         }
     )
 
@@ -182,13 +191,28 @@ private fun AppearanceControls(appearance: Appearance, viewModel: SettingsViewMo
     Spacer(Modifier.height(22.dp))
 
     AppearanceOption(
-        label = "Theme",
-        options = listOf("Dark", "Black"),
-        selectedIndex = appearance.theme.ordinal,
-        onSelected = { viewModel.setTheme(AppTheme.entries[it]) },
-        description = when (appearance.theme) {
-            AppTheme.DARK -> "Near-black with colour glows and filled cards"
-            AppTheme.BLACK -> "Pure black with outlined cards and no glows"
+        label = "Player colours",
+        options = listOf("Reactive", "Match app"),
+        selectedIndex = appearance.shownPlayerColours.ordinal,
+        onSelected = { viewModel.setPlayerColours(PlayerColours.entries[it]) },
+        enabled = appearance.appColours != AppColours.REACTIVE,
+        description = when {
+            appearance.appColours == AppColours.REACTIVE -> "Always reactive while app colours are reactive"
+            appearance.playerColours == PlayerColours.REACTIVE -> "The player follows the current song"
+            else -> "The player matches the rest of the app"
+        }
+    )
+
+    Spacer(Modifier.height(22.dp))
+
+    AppearanceOption(
+        label = "Player clock",
+        options = listOf("24-hour", "12-hour"),
+        selectedIndex = appearance.clockFormat.ordinal,
+        onSelected = { viewModel.setClockFormat(ClockFormat.entries[it]) },
+        description = when (appearance.clockFormat) {
+            ClockFormat.HOURS_24 -> "Shows times like 14:05"
+            ClockFormat.HOURS_12 -> "Shows times like 2:05 pm"
         }
     )
 }
@@ -199,7 +223,8 @@ private fun AppearanceOption(
     options: List<String>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
-    description: String
+    description: String,
+    enabled: Boolean = true
 ) {
     Text(
         text = label,
@@ -210,6 +235,7 @@ private fun AppearanceOption(
         options = options,
         selectedIndex = selectedIndex,
         onSelected = onSelected,
+        enabled = enabled,
         modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
     )
     Text(

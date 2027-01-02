@@ -36,13 +36,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import com.tejasnair.apollo.R
+import com.tejasnair.apollo.ui.components.COVER_PX
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.drawDisc
-import com.tejasnair.apollo.ui.components.rememberCoverRequest
 import com.tejasnair.apollo.ui.viewmodel.FLIP_MILLIS
 import kotlin.math.abs
 
@@ -104,10 +104,10 @@ internal fun Turntable(
                     .graphicsLayer { rotationZ = spin.floatValue }
                     .drawBehind { drawDisc(colours.primaryContainer, colours.background, LABEL_SIZE, HOLE_SIZE) }
             ) {
-                AsyncImage(
-                    model = rememberCoverRequest(cover),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                CoverImage(
+                    path = cover,
+                    loadSize = COVER_PX,
+                    placeholder = R.drawable.vinyl_placeholder,
                     modifier = Modifier
                         .align(Alignment.Center)
                         .fillMaxSize(LABEL_SIZE)

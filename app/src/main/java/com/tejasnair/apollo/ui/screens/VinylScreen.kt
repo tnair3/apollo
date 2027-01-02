@@ -48,9 +48,12 @@ import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.SongSheet
 import com.tejasnair.apollo.ui.components.StatusBarFade
 import com.tejasnair.apollo.ui.components.StyledDropdownItem
+import com.tejasnair.apollo.ui.components.VinylPageCorner
 import com.tejasnair.apollo.ui.components.countOf
 import com.tejasnair.apollo.ui.components.formatLongTime
 import com.tejasnair.apollo.ui.components.headerScroll
+import com.tejasnair.apollo.ui.components.rememberPlayerLauncher
+import com.tejasnair.apollo.ui.components.rememberVinylPageCover
 import com.tejasnair.apollo.ui.navigation.openAlbum
 import com.tejasnair.apollo.ui.navigation.openVinyl
 import com.tejasnair.apollo.ui.theme.SongTheme
@@ -242,20 +245,21 @@ private fun VinylPage(
     var showDelete by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
+    val pageCover = rememberVinylPageCover(vinyl.cover, VinylPageCorner)
+    val launcher = rememberPlayerLauncher(onOpenPlayer)
+    fun openPlayer(play: () -> Unit) = launcher.open(pageCover, picture = vinyl.cover, isVinyl = true, play = play)
+
     /** Plays a side from [song] to its end, or all of it. */
     fun play(side: ShownSide, song: Song? = side.songs.firstOrNull(), positionMs: Long = 0L) {
         if (song == null) return
-        playbackViewModel.playSong(song, side.songs, QueueSource.vinyl(vinyl.vinylId, side.side.sideId), positionMs)
-        onOpenPlayer()
+        openPlayer {
+            playbackViewModel.playSong(song, side.songs, QueueSource.vinyl(vinyl.vinylId, side.side.sideId), positionMs)
+        }
     }
 
     /** Carries on from where the vinyl got to. */
     fun playMainSide(side: ShownSide) {
-        if (isOnTurntable) {
-            playbackViewModel.resume()
-            onOpenPlayer()
-            return
-        }
+        if (isOnTurntable) return openPlayer { playbackViewModel.resume() }
         val song = side.songs.find { it.songId == start?.songId }
         if (song != null) play(side, song, start?.positionMs ?: 0L) else play(side)
     }
@@ -325,6 +329,7 @@ private fun VinylPage(
                 ) {
                     VinylHeader(
                         vinyl = vinyl,
+                        pageCover = pageCover,
                         details = listOf(
                             countOf(sides.size, "side"),
                             countOf(sides.sumOf { it.songCount }, "song"),

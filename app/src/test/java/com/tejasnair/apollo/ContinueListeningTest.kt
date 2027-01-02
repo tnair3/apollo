@@ -95,4 +95,17 @@ class ContinueListeningTest {
         assertEquals(3, currentIndex(item, "c", queueIndex = 1)) // Moved in the queue since it was saved
         assertEquals(item.index, currentIndex(item, "new", queueIndex = 0))
     }
+
+    @Test
+    fun theCard_usesTheCoverItShows() {
+        val songs = library.map { it.copy(songArtUri = "/${it.songId}.jpg") }
+        val fromLibrary = resume(session(PlaybackSource.LIBRARY), songs)!!
+        assertEquals("/c.jpg", fromLibrary.coverAt(2))
+
+        val mixed = PlaylistSummary(Playlist("p", "Focus", null), covers = listOf("/a.jpg", "/b.jpg"))
+        val own = mixed.copy(playlist = Playlist("p", "Focus", "/focus.jpg"))
+        val fromPlaylist = session(PlaybackSource.PLAYLIST, "p")
+        assertEquals("/a.jpg", continueListening(fromPlaylist, songs, listOf(mixed), emptyList())!!.coverAt(2))
+        assertEquals("/focus.jpg", continueListening(fromPlaylist, songs, listOf(own), emptyList())!!.coverAt(2))
+    }
 }

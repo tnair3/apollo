@@ -4,8 +4,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Dragging rows of a list into a new order. The list shows [draft] while there is one. */
-internal class ListDrag<T>(private val keyOf: (T) -> Any) : RowMover {
+/**
+ * Dragging rows of a list into a new order. The list shows [draft] while there is one. Rows are taken to be
+ * the same size as the one being dragged, unless [spaceOf] says how much space each takes up. It returns
+ * null for one that isn't on the screen.
+ */
+internal class ListDrag<T>(
+    private val spaceOf: ((key: Any) -> Float?)? = null,
+    private val keyOf: (T) -> Any
+) : RowMover {
 
     var draft by mutableStateOf<List<T>?>(null)
         private set
@@ -19,6 +26,11 @@ internal class ListDrag<T>(private val keyOf: (T) -> Any) : RowMover {
         draggedKey = keyOf(item)
     }
 
+    /** Shows a new order without a drag, until it is saved. */
+    fun show(items: List<T>) {
+        if (draggedKey == null) draft = items
+    }
+
     override fun canMove(isDown: Boolean): Boolean {
         val items = draft ?: return false
         val index = items.indexOfFirst { keyOf(it) == draggedKey }
@@ -29,7 +41,8 @@ internal class ListDrag<T>(private val keyOf: (T) -> Any) : RowMover {
         val items = draft ?: return false
         val index = items.indexOfFirst { keyOf(it) == draggedKey }
         if (index == -1) return false
-        val (place, _) = dragStep(index, offset, rowHeight.toFloat(), items.lastIndex)
+        val place = if (spaceOf == null) dragStep(index, offset, rowHeight.toFloat(), items.lastIndex).first
+        else placeOver(index, offset, items.lastIndex) { spaceOf(keyOf(items[it])) }
         if (place == index) return false
         draft = items.toMutableList().apply { add(place, removeAt(index)) }
         return true
@@ -48,6 +61,30 @@ internal class ListDrag<T>(private val keyOf: (T) -> Any) : RowMover {
     fun clear() {
         if (draggedKey == null) draft = null
     }
+}
+
+/**
+ * The place of a dragged row that is [offset] from the place at [index], when rows take up different amounts
+ * of space. It passes a neighbour once it is more than halfway over that one, so it doesn't pass straight
+ * back again when it is much smaller. It stops at a neighbour that isn't on the screen.
+ */
+internal fun placeOver(index: Int, offset: Float, lastIndex: Int, spaceAt: (Int) -> Float?): Int {
+    var place = index
+    var remaining = offset
+    while (remaining > 0 && place < lastIndex) {
+        val next = spaceAt(place + 1) ?: break
+        if (remaining <= next / 2) break
+        remaining -= next
+        place++
+    }
+    if (place > index) return place
+    while (remaining < 0 && place > 0) {
+        val next = spaceAt(place - 1) ?: break
+        if (-remaining <= next / 2) break
+        remaining += next
+        place--
+    }
+    return place
 }
 
 /**

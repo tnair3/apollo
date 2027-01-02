@@ -52,8 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.components.HeaderButton
+import com.tejasnair.apollo.ui.components.PageCover
 import com.tejasnair.apollo.ui.components.rememberCoverFlight
 import com.tejasnair.apollo.ui.components.rememberCoverGlows
+import com.tejasnair.apollo.ui.components.rememberPinMotion
 
 /** How far a page scrolls before the status bar is fully dimmed. */
 internal const val FADE_DISTANCE_PX = 240
@@ -64,6 +66,7 @@ internal val PageCoverCorner = 32.dp
  * The top of an album's or playlist's page: its cover over a glow of the same colours, then its details.
  * [glowCovers] is one cover, or four for a glow from each corner. [titleField] replaces the title while editing.
  * The cover flies in from the one in the library with the same [coverKey], which has corners of [listCorner].
+ * [pageCover] is the same cover, for the player to open from.
  */
 @Composable
 internal fun CollectionHeader(
@@ -75,6 +78,7 @@ internal fun CollectionHeader(
     listCorner: Dp,
     buttons: @Composable () -> Unit,
     coverSize: Dp = 262.dp,
+    pageCover: PageCover,
     titleField: (@Composable () -> Unit)? = null,
     cover: @Composable (Modifier) -> Unit
 ) {
@@ -90,6 +94,7 @@ internal fun CollectionHeader(
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 14.dp)
                     .then(flight.modifier)
+                    .then(pageCover.modifier())
                     .size(coverSize)
                     .clip(RoundedCornerShape(flight.corner))
             )
@@ -182,6 +187,7 @@ internal fun CollectionButtons(
     menu: (@Composable (choose: (action: () -> Unit) -> Unit) -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val pin = rememberPinMotion(isPinned)
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,10 +198,14 @@ internal fun CollectionButtons(
         HeaderButton(R.drawable.nav_back_arrow, "Back", onBack)
         Spacer(Modifier.weight(1f))
         HeaderButton(
-            iconRes = R.drawable.pin,
+            iconRes = if (pin.isFilled) R.drawable.pin_filled else R.drawable.pin,
             contentDescription = if (isPinned) "Unpin from Home" else "Pin to Home",
-            onClick = onTogglePin,
-            tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+            onClick = {
+                pin.onTap()
+                onTogglePin()
+            },
+            tint = if (pin.isFilled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+            iconModifier = pin.icon
         )
         moreButtons()
         if (menu != null) Box {

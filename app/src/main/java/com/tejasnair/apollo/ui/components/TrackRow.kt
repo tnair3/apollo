@@ -11,21 +11,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
-import com.tejasnair.apollo.ui.theme.FavouritePink
 
 /** A numbered song on its album's page. The artist is only shown when it isn't [albumArtist]. */
 @Composable
@@ -38,7 +35,8 @@ fun TrackRow(
     modifier: Modifier = Modifier
 ) {
     val colours = MaterialTheme.colorScheme
-    val detailColour = if (isCurrent) colours.onPrimaryContainer.copy(alpha = 0.75f) else colours.onSurfaceVariant
+    val highlight = currentHighlight(isCurrent)
+    val detailColour = lerp(colours.onSurfaceVariant, colours.onPrimaryContainer.copy(alpha = 0.75f), highlight)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -46,8 +44,8 @@ fun TrackRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 58.dp)
-            .clip(RoundedCornerShape(if (isCurrent) 29.dp else 16.dp))
-            .background(if (isCurrent) colours.primaryContainer else Color.Transparent)
+            .clip(RoundedCornerShape(lerp(16.dp, 29.dp, highlight)))
+            .background(colours.primaryContainer.copy(alpha = highlight))
             .clickable(onClickLabel = "Show options", onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
@@ -61,7 +59,7 @@ fun TrackRow(
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                color = if (isCurrent) colours.onPrimaryContainer else colours.onBackground,
+                color = lerp(colours.onBackground, colours.onPrimaryContainer, highlight),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -76,15 +74,11 @@ fun TrackRow(
                 )
             }
         }
-        if (song.isFavourite) {
-            Icon(
-                painter = painterResource(R.drawable.song_favourite_true),
-                contentDescription = "Favourite",
-                tint = FavouritePink,
-                modifier = Modifier.size(16.dp)
-            )
+        // The heart and bars each have their own space after them, which opens and closes with them
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FavouriteMark(song.isFavourite, size = 16.dp, gap = 14.dp)
+            PlayingMark(isCurrent, isPlaying, colour = colours.primary, gap = 14.dp)
+            Text(text = formatTime(song.duration), style = MaterialTheme.typography.bodySmall, color = detailColour)
         }
-        if (isCurrent) PlayingBars(isPlaying = isPlaying, colour = colours.primary)
-        Text(text = formatTime(song.duration), style = MaterialTheme.typography.bodySmall, color = detailColour)
     }
 }

@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -46,9 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
+import com.tejasnair.apollo.ui.components.CoverImage
 import com.tejasnair.apollo.ui.components.EmptyLibrary
 import com.tejasnair.apollo.ui.components.HeaderButton
 import com.tejasnair.apollo.ui.components.LibrarySearchField
@@ -129,7 +128,6 @@ fun SongPickerScreen(
                 query = query,
                 onQueryChange = { query = it },
                 placeholder = "search your songs",
-                focusOnOpen = false,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
             )
 
@@ -210,10 +208,8 @@ private fun PickerCard(song: Song, isTicked: Boolean, isAdded: Boolean, onToggle
             .toggleable(value = isTicked, enabled = !isAdded, role = Role.Checkbox, onValueChange = { onToggle() })
             .padding(start = 9.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
     ) {
-        AsyncImage(
-            model = song.songArtUri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        CoverImage(
+            path = song.songArtUri,
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(12.dp))

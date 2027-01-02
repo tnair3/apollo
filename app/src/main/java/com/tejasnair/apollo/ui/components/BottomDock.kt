@@ -1,5 +1,7 @@
 package com.tejasnair.apollo.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -74,7 +76,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -82,27 +83,32 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
-import coil.compose.AsyncImage
 import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.navigation.BottomTab
 import com.tejasnair.apollo.ui.theme.SongTheme
 import com.tejasnair.apollo.ui.viewmodel.PlaybackViewModel
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 private val DockMargin = 8.dp
 
@@ -140,8 +146,10 @@ fun BottomDock(
     onUndo: () -> Unit,
     onCloseUndo: () -> Unit,
     playbackViewModel: PlaybackViewModel,
+    queueLanding: QueueLanding,
     modifier: Modifier = Modifier
 ) {
+    queueLanding.Bumps()
     val appColours = MaterialTheme.colorScheme
     val songAmount by animateFloatAsState(if (hasSong) 1f else 0f, label = "dockColours")
     val showsPlayer by remember(sheetState) { derivedStateOf { sheetState.dismissal < 1f } }
@@ -215,7 +223,8 @@ fun BottomDock(
                 val reachPx = (gapPx * reach).roundToInt()
 
                 Column(
-                    modifier = Modifier.drawWithContent {
+                    // Dips as a cover lands on it
+                    modifier = Modifier.graphicsLayer { translationY = queueLanding.push * 4.dp.toPx() }.drawWithContent {
                         drawContent()
                         // Hides the two borders along the part of the seam where the cards still touch
                         if (showsPlayer && sheetState.dismissal < 1f && sheetState.expansion == 0f && stillJoined(swipe.progress)) {
@@ -245,8 +254,9 @@ fun BottomDock(
                             modifier = Modifier
                                 // The full player grows out of this card, so it needs to know where it is
                                 .onGloballyPositioned { sheetState.miniBounds = it.boundsInRoot() }
-                                // The full player takes this card's place the moment it starts to open
-                                .graphicsLayer { alpha = if (sheetState.expansion > 0f) 0f else 1f }
+                                // The full player takes this card's place the moment it starts to open. It comes in
+                                // over it instead when it opens from a cover
+                                .graphicsLayer { alpha = if (sheetState.expansion > 0f) sheetState.openingAmount else 1f }
                                 .playerDrag(sheetState)
                                 .swipeAway(swipe, enabled = hasSong, onSwipedAway = onDismissQueue)
                                 .shrinkAsDismissed(sheetState)
@@ -256,7 +266,8 @@ fun BottomDock(
                                 playbackViewModel = playbackViewModel,
                                 onOpenPlayer = onOpenPlayer,
                                 onDismissQueue = onDismissQueue,
-                                onArtPositioned = { sheetState.miniArtBounds = it }
+                                onArtPositioned = { sheetState.miniArtBounds = it },
+                                landing = queueLanding
                             )
                         }
                     }
@@ -392,14 +403,15 @@ internal fun MiniPlayer(
     onDismissQueue: () -> Unit,
     modifier: Modifier = Modifier,
     showArt: Boolean = true,
-    onArtPositioned: ((Rect) -> Unit)? = null
+    onArtPositioned: ((Rect) -> Unit)? = null,
+    landing: QueueLanding? = null
 ) {
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
-    val hasNext = playbackViewModel.canSkip &&
-            (playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL)
+    // A vinyl has no next button, as its songs can't be skipped
+    val isVinyl = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, !playbackViewModel.canSkip)
+    val hasNext = playbackViewModel.nextSongId != null
 
     Column(
         modifier = modifier
@@ -407,7 +419,7 @@ internal fun MiniPlayer(
             .heightIn(min = 80.dp)
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 12.dp, end = if (isVinyl) 14.dp else 8.dp, top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
@@ -424,14 +436,19 @@ internal fun MiniPlayer(
                         )
                     }
             ) {
-                AsyncImage(
-                    model = playing?.cover,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                CoverImage(
+                    path = playing?.cover,
+                    placeholder = if (isVinyl) R.drawable.vinyl_placeholder else R.drawable.cover_missing,
                     modifier = Modifier
                         .size(46.dp)
-                        .then(if (onArtPositioned != null) Modifier.onGloballyPositioned { onArtPositioned(it.boundsInRoot()) } else Modifier)
-                        .graphicsLayer { alpha = if (showArt) 1f else 0f }
+                        .then(if (onArtPositioned != null) Modifier.onGloballyPositioned { onArtPositioned(it.placeInRoot()) } else Modifier)
+                        .then(if (landing != null) Modifier.onGloballyPositioned { landing.art = it } else Modifier)
+                        .graphicsLayer {
+                            alpha = if (showArt && landing?.isAwaitingCover != true) 1f else 0f
+                            val scale = 1f + 0.14f * (landing?.push ?: 0f)
+                            scaleX = scale
+                            scaleY = scale
+                        }
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
@@ -445,13 +462,26 @@ internal fun MiniPlayer(
                         maxLines = 1,
                         modifier = Modifier.basicMarquee()
                     )
-                    Text(
-                        text = playing?.detail.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Crossfade(
+                        targetState = landing?.message,
+                        label = "queueMessage",
+                        // The pill's space above and below its text isn't counted, so the row stays the same height
+                        modifier = Modifier.layout { measurable, constraints ->
+                            val line = measurable.measure(constraints)
+                            val space = PillSpace.roundToPx()
+                            // There is no height to take it from once the queue is dismissed
+                            layout(line.width, (line.height - space * 2).coerceAtLeast(0)) { line.place(0, -space) }
+                        }
+                    ) { message ->
+                        if (message != null) QueueMessage(message, onScroll = { landing?.messageScroll = it }) else Text(
+                            text = playing?.detail.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(vertical = PillSpace)
+                        )
+                    }
                 }
             }
 
@@ -463,14 +493,9 @@ internal fun MiniPlayer(
                     .background(MaterialTheme.colorScheme.primary)
                     .clickable(role = Role.Button, onClick = playbackViewModel::togglePlayPause)
             ) {
-                Icon(
-                    painter = painterResource(
-                        when {
-                            isPlaying -> R.drawable.song_pause
-                            hasFinished -> R.drawable.song_restart
-                            else -> R.drawable.song_play
-                        }
-                    ),
+                PlayPauseIcon(
+                    isPlaying = isPlaying,
+                    hasFinished = hasFinished,
                     contentDescription = when {
                         isPlaying -> "Pause"
                         hasFinished -> "Play again"
@@ -481,19 +506,27 @@ internal fun MiniPlayer(
                 )
             }
 
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = hasNext, role = Role.Button, onClick = playbackViewModel::skipToNext)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.song_next),
-                    contentDescription = "Next song",
-                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (hasNext) 1f else 0.35f),
-                    modifier = Modifier.size(20.dp)
-                )
+            AnimatedVisibility(visible = !isVinyl) {
+                val run = rememberStepMotion()
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = hasNext, role = Role.Button) {
+                            run.step()
+                            playbackViewModel.skipToNext()
+                        }
+                ) {
+                    RunningIcon(
+                        run = SkipRun,
+                        place = { run.value },
+                        isBackwards = false,
+                        contentDescription = "Next song",
+                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (hasNext) 1f else 0.35f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
@@ -508,6 +541,49 @@ internal fun MiniPlayer(
                 .padding(horizontal = 14.dp)
         )
     }
+}
+
+/** Above and below the text of a [QueueMessage]. */
+private val PillSpace = 2.dp
+
+/**
+ * Says what was just added to the queue, in a filled pill that takes the artist's place for a moment. A long
+ * one scrolls along once to its end, and [onScroll] is told how many milliseconds that takes.
+ */
+@Composable
+private fun QueueMessage(message: String, onScroll: (Int) -> Unit) {
+    val scroll = remember { Animatable(0f) }
+    var hiddenPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current.density
+    LaunchedEffect(message) {
+        delay(MESSAGE_READ_MILLIS.milliseconds)
+        val millis = messageScrollMillis(hiddenPx / density)
+        if (millis == 0) return@LaunchedEffect
+        onScroll(millis)
+        scroll.animateTo(1f, tween(millis, easing = MessageScrollEasing))
+    }
+
+    Text(
+        text = message,
+        // Drawn for moving, or the letters would snap to whole pixels as they scroll
+        style = MaterialTheme.typography.bodySmall.copy(textMotion = TextMotion.Animated),
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onPrimary,
+        maxLines = 1,
+        modifier = Modifier
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .layout { measurable, constraints ->
+                val whole = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                val width = constraints.constrainWidth(whole.width)
+                hiddenPx = whole.width - width
+                layout(width, whole.height) {
+                    whole.placeWithLayer(0, 0) { translationX = -hiddenPx * scroll.value }
+                }
+            }
+            .padding(horizontal = 9.dp, vertical = PillSpace)
+    )
 }
 
 /**

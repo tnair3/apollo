@@ -30,9 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,6 +45,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -57,11 +62,20 @@ import com.tejasnair.apollo.ui.components.BottomDock
 import com.tejasnair.apollo.ui.components.CoverFlightPage
 import com.tejasnair.apollo.ui.components.CoverFlights
 import com.tejasnair.apollo.ui.components.ExpandingPlayerBound
+import com.tejasnair.apollo.ui.components.GrowingPage
 import com.tejasnair.apollo.ui.components.LocalAlbumPeek
 import com.tejasnair.apollo.ui.components.LocalDockPadding
+import com.tejasnair.apollo.ui.components.LocalPageGrowth
+import com.tejasnair.apollo.ui.components.LocalPlayerSheet
+import com.tejasnair.apollo.ui.components.LocalQueueLanding
+import com.tejasnair.apollo.ui.components.LocalSheetHost
 import com.tejasnair.apollo.ui.components.NowPlaying
+import com.tejasnair.apollo.ui.components.PageGrowth
 import com.tejasnair.apollo.ui.components.PlayerPosition
+import com.tejasnair.apollo.ui.components.QueueLanding
+import com.tejasnair.apollo.ui.components.SheetHost
 import com.tejasnair.apollo.ui.components.dockPadding
+import com.tejasnair.apollo.ui.components.holdWhileClosing
 import com.tejasnair.apollo.ui.components.nowPlaying
 import com.tejasnair.apollo.ui.components.rememberPlayerSheetState
 import com.tejasnair.apollo.ui.navigation.BottomTab
@@ -69,6 +83,8 @@ import com.tejasnair.apollo.ui.navigation.ALBUM_ROUTE
 import com.tejasnair.apollo.ui.navigation.NEW_VINYL_ROUTE
 import com.tejasnair.apollo.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.apollo.ui.navigation.PLAYLIST_ROUTE
+import com.tejasnair.apollo.ui.navigation.SETTINGS_ROUTE
+import com.tejasnair.apollo.ui.navigation.UPLOAD_ROUTE
 import com.tejasnair.apollo.ui.navigation.VINYL_EDITOR_ROUTE
 import com.tejasnair.apollo.ui.navigation.VINYL_ROUTE
 import com.tejasnair.apollo.ui.navigation.backEnter
@@ -158,6 +174,18 @@ class MainActivity : ComponentActivity() {
                 else if (sheetState.target == PlayerPosition.DISMISSED) sheetState.moveTo(PlayerPosition.MINI)
             }
 
+            // However the player is opened, a search underneath should not keep the keyboard over it
+            val focusManager = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
+            LaunchedEffect(sheetState, focusManager, keyboard) {
+                snapshotFlow { sheetState.target == PlayerPosition.OPEN || sheetState.expansion > 0f }
+                    .filter { isOpening -> isOpening }
+                    .collect {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                    }
+            }
+
             // Kept after the queue is cleared, so the song stays visible while it slides away
             var lastSong by remember { mutableStateOf<Song?>(null) }
             LaunchedEffect(currentSong) { currentSong?.let { lastSong = it } }
@@ -191,10 +219,17 @@ class MainActivity : ComponentActivity() {
 
             ApolloTheme(
                 appearance = appearance,
-                songSeed = if (currentSongId == null) null else artworkSeed
+                // Fading the whole app to a new colour is a lot of work, so not while a sheet grows into the player
+                songSeed = holdWhileClosing(
+                    isCurrent = sheetState.opening == null,
+                    value = if (currentSongId == null) null else artworkSeed
+                )
             ) {
                 val navController = rememberNavController()
                 val albumPeek = remember { AlbumPeekState() }
+                val pageGrowth = remember { PageGrowth() }
+                val queueLanding = remember { QueueLanding() }
+                val sheetHost = remember { SheetHost() }
                 // Sent when a tab is tapped while its first page is already open, to scroll it to the top
                 val tabRetaps = remember { MutableSharedFlow<BottomTab>(extraBufferCapacity = 1) }
                 val currentEntry by navController.currentBackStackEntryAsState()
@@ -213,28 +248,34 @@ class MainActivity : ComponentActivity() {
                     if (!opensUploads) return@LaunchedEffect
                     opensUploads = false
                     closePlayer()
-                    navController.navigate("upload") { launchSingleTop = true }
+                    pageGrowth.forgetButtons() // There is no button to grow out of
+                    navController.navigate(UPLOAD_ROUTE) { launchSingleTop = true }
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
+                        .then(if (sheetHost.isOpen) Modifier.clearAndSetSemantics { } else Modifier)
                 ) {
                     CoverFlights(
                         LocalDockPadding provides dockPadding(sheetState, hasSong),
-                        LocalAlbumPeek provides albumPeek
+                        LocalAlbumPeek provides albumPeek,
+                        LocalPageGrowth provides pageGrowth,
+                        LocalQueueLanding provides queueLanding,
+                        LocalPlayerSheet provides sheetState,
+                        LocalSheetHost provides sheetHost
                     ) {
                         NavHost(
                             navController = navController,
                             startDestination = BottomTab.HOME.route,
                             modifier = Modifier.fillMaxSize(),
-                            enterTransition = { openEnter() },
-                            exitTransition = { openExit() },
-                            popEnterTransition = { backEnter() },
-                            popExitTransition = { backExit() },
-                            predictivePopEnterTransition = { backEnter() },
-                            predictivePopExitTransition = { backExit() }
+                            enterTransition = { openEnter(pageGrowth::isFromButton) },
+                            exitTransition = { openExit(pageGrowth::isFromButton) },
+                            popEnterTransition = { backEnter(pageGrowth::isFromButton) },
+                            popExitTransition = { backExit(pageGrowth::isFromButton) },
+                            predictivePopEnterTransition = { backEnter(pageGrowth::isFromButton) },
+                            predictivePopExitTransition = { backExit(pageGrowth::isFromButton) }
                         ) {
                             composable("home") {
                                 CoverFlightPage(start = BottomTab.HOME.route) {
@@ -248,8 +289,14 @@ class MainActivity : ComponentActivity() {
                                     LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer)
                                 }
                             }
-                            composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, playbackViewModel, navController) }
-                            composable("upload") { UploadScreen(navController, uploadViewModel) }
+                            composable(SETTINGS_ROUTE) {
+                                GrowingPage(SETTINGS_ROUTE, pageGrowth) {
+                                    SettingsScreen(settingsViewModel, libraryViewModel, playbackViewModel, navController)
+                                }
+                            }
+                            composable(UPLOAD_ROUTE) {
+                                GrowingPage(UPLOAD_ROUTE, pageGrowth) { UploadScreen(navController, uploadViewModel) }
+                            }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
                             composable(
                                 route = VINYL_ROUTE,
@@ -333,7 +380,8 @@ class MainActivity : ComponentActivity() {
                             showUndo = canUndo,
                             onUndo = playbackViewModel::undoDismiss,
                             onCloseUndo = playbackViewModel::forgetDismissedQueue,
-                            playbackViewModel = playbackViewModel
+                            playbackViewModel = playbackViewModel,
+                            queueLanding = queueLanding
                         )
                     }
 
@@ -347,6 +395,8 @@ class MainActivity : ComponentActivity() {
 
                     AlbumPeek(albumPeek)
                 }
+
+                sheetHost.Sheets()
             }
         }
     }

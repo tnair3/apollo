@@ -1,6 +1,5 @@
 package com.tejasnair.apollo.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,33 +12,29 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.tejasnair.apollo.R
 import com.tejasnair.apollo.data.model.Song
-import com.tejasnair.apollo.ui.theme.FavouritePink
 import com.tejasnair.apollo.ui.theme.currentSongColours
 
 /**
  * A song in a list. The current song's card rounds out into a pill and takes the song's colours.
  * Leave out [onClick] for a card that can't be tapped, and give [trailing] to replace the details on the right.
+ * Turn off [showFavourite] where every song is a favourite.
  */
 @Composable
 fun SongCard(
@@ -48,10 +43,10 @@ fun SongCard(
     isPlaying: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    showFavourite: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
-    // 0 is any other song and 1 is the current one
-    val highlight by animateFloatAsState(if (isCurrent) 1f else 0f, label = "currentSong")
+    val highlight = currentHighlight(isCurrent)
     val colours = MaterialTheme.colorScheme
     val songColours = if (highlight > 0f) currentSongColours() else colours
     fun blend(other: Color, current: Color) = lerp(other, current, highlight)
@@ -72,10 +67,8 @@ fun SongCard(
             .padding(start = 9.dp, end = if (trailing == null) 14.dp else 2.dp)
             .padding(vertical = if (trailing == null) 9.dp else 0.dp)
     ) {
-        AsyncImage(
-            model = song.songArtUri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        CoverImage(
+            path = song.songArtUri,
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(lerp(12.dp, 24.dp, highlight)))
@@ -100,22 +93,19 @@ fun SongCard(
         if (trailing != null) {
             trailing()
         } else {
-            if (song.isFavourite) {
-                Icon(
-                    painter = painterResource(R.drawable.song_favourite_true),
-                    contentDescription = "Favourite",
-                    tint = FavouritePink,
-                    modifier = Modifier.size(16.dp)
+            // Each has its own space after it, which opens and closes with it
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // A card can be given another song, whose heart and bars should just be there
+                key(song.songId) {
+                    if (showFavourite) FavouriteMark(song.isFavourite, size = 16.dp, gap = 13.dp)
+                    PlayingMark(isCurrent, isPlaying, colour = songColours.primary, gap = 13.dp)
+                }
+                CardText(
+                    text = formatTime(song.duration),
+                    style = MaterialTheme.typography.bodySmall,
+                    colour = detailColour
                 )
             }
-            if (isCurrent) {
-                PlayingBars(isPlaying = isPlaying, colour = songColours.primary)
-            }
-            CardText(
-                text = formatTime(song.duration),
-                style = MaterialTheme.typography.bodySmall,
-                colour = detailColour
-            )
         }
     }
 }

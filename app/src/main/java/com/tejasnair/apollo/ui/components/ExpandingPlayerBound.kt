@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -21,6 +24,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -28,7 +32,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,7 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import com.tejasnair.apollo.R
 import com.tejasnair.apollo.ui.screens.LabelFront
 import com.tejasnair.apollo.ui.screens.NowPlayingScreen
 import com.tejasnair.apollo.ui.theme.PlayerTheme
@@ -51,6 +54,9 @@ import kotlin.math.roundToInt
  * The full player. The mini player's card in [BottomDock] grows into it: the card keeps its colour
  * and shape as it moves and fills the screen, and the cover flies into the large cover. Only the
  * details that differ, such as text and buttons, fade. Closing shrinks it back into the card.
+ *
+ * From a song sheet it comes in at full size instead, around the sheet's cover. The sheet draws that
+ * cover until it lands, over everything here. See [SheetCover].
  */
 @Composable
 fun ExpandingPlayerBound(
@@ -61,7 +67,7 @@ fun ExpandingPlayerBound(
     libraryViewModel: LibraryViewModel
 ) {
     val scope = rememberCoroutineScope()
-    val isVisible by remember(state) { derivedStateOf { state.expansion > 0f } }
+    val isVisible by remember(state) { derivedStateOf { state.isShown || state.next != null } }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var screen by remember { mutableStateOf(IntSize.Zero) }
 
@@ -88,21 +94,27 @@ fun ExpandingPlayerBound(
             }
     ) {
         if (isVisible && screen != IntSize.Zero) {
-            PlayerTheme {
+            PlayerTheme(seed = state.next?.seed) {
                 val playerColour = MaterialTheme.colorScheme.background
                 val density = LocalDensity.current
                 val cornerPx = with(density) { 32.dp.toPx() }
                 val full = Size(screen.width.toFloat(), screen.height.toFloat())
-                val card = state.miniBounds?.translate(-origin) ?: fallbackMiniBounds(full)
+                val card = miniCard(state.miniBounds?.translate(-origin), full)
+                val sheet = state.opening
+                val next = state.next
 
                 // The large cover, at full size inside the player, and the player laid out at full size
                 var artInPlayer by remember { mutableStateOf<Rect?>(null) }
                 // How far round a record is, so its label straightens up on the way back to the mini player
                 val spin = remember { mutableFloatStateOf(0f) }
-                val turn = remember { CoverTurn() }
                 var playerLayout by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-                fun frame() = playerFrame(state.expansion, card, full, cornerPx)
+                fun frame(): PlayerFrame {
+                    val frame = playerFrame(state.expansion, card, full, cornerPx)
+                    if (sheet == null) return frame
+                    val open = if (sheet.rises) risingFrame(state.expansion, full, cornerPx) else playerFrame(1f, card, full, cornerPx)
+                    return lerp(frame, open, state.openingAmount)
+                }
 
                 fun frameShape(frame: PlayerFrame) = RoundedCornerShape(
                     topStart = frame.corner,
@@ -110,6 +122,33 @@ fun ExpandingPlayerBound(
                     bottomEnd = frame.seamCorner,
                     bottomStart = frame.seamCorner
                 )
+
+                val isOnRecord = holdWhileClosing(
+                    isCurrent = playbackViewModel.currentSongId != null,
+                    playbackViewModel.playingSide != null
+                )
+
+                // Where the mini player's cover is, and where it goes
+                val miniArt = state.miniArtBounds?.translate(-origin)
+
+                if (sheet != null) {
+                    val hasPlace = artInPlayer != null
+                    SideEffect {
+                        if (hasPlace) state.openingArt = {
+                            val large = artInPlayer ?: sheet.bounds
+                            // To the mini player instead if it is closed part way
+                            val start = lerp(miniArt?.translate(origin) ?: sheet.bounds, sheet.bounds, state.openingAmount)
+                            val startCorner = between((miniArt ?: sheet.bounds).width / 2, sheet.corner, state.openingAmount)
+                            ArtPlace(
+                                bounds = coverPlace(state.lift, state.bloom, start, large.translate(origin)),
+                                corner = between(startCorner, if (isOnRecord) large.width / 2 else cornerPx, state.bloom.coerceIn(0f, 1f)),
+                                elevation = with(density) { 18.dp.toPx() } * state.bloom.coerceIn(0f, 1f),
+                                // A song's cover isn't the one on the record's label
+                                alpha = if (isOnRecord && !sheet.isLabel) 1f - pageFade(state.expansion) else 1f
+                            )
+                        }
+                    }
+                }
 
                 Box(
                     modifier = Modifier
@@ -126,6 +165,8 @@ fun ExpandingPlayerBound(
                             }
                         }
                         .graphicsLayer {
+                            alpha = if (state.isShown) between(1f, if (sheet?.rises == true) 1f else pageFade(state.expansion), state.openingAmount)
+                            else 0f // Only getting ready
                             shape = frameShape(frame())
                             clip = true
                         }
@@ -133,7 +174,7 @@ fun ExpandingPlayerBound(
                             drawContent()
                             // The card's outline, fading as it grows. Drawn twice as wide, as half is clipped away
                             val outline = state.borderColour
-                            val fade = borderFade(state.expansion)
+                            val fade = borderFade(state.expansion) * (1f - state.openingAmount)
                             if (outline.isSpecified && fade > 0f) {
                                 drawOutline(
                                     outline = frameShape(frame()).createOutline(size, layoutDirection, this),
@@ -145,8 +186,9 @@ fun ExpandingPlayerBound(
                         .playerDrag(state)
                         .drawBehind {
                             // Solid throughout: it is the card, changing colour into the player's background
-                            val startColour = state.cardColour.takeOrElse { playerColour }
-                            drawRect(lerp(startColour, playerColour, ((state.expansion - 0.1f) / 0.5f).coerceIn(0f, 1f)))
+                            val cardColour = state.cardColour.takeOrElse { playerColour }
+                            val change = ((state.expansion - 0.1f) / 0.5f).coerceIn(0f, 1f)
+                            drawRect(lerp(cardColour, playerColour, maxOf(change, state.openingAmount)))
                         }
                 ) {
                     // The full player, laid out at full size and scaled to the frame's width so nothing reflows
@@ -160,27 +202,36 @@ fun ExpandingPlayerBound(
                                         transformOrigin = TransformOrigin(0f, 0f)
                                         scaleX = frame.scale
                                         scaleY = frame.scale
-                                        alpha = fullPlayerFade(state.expansion)
+                                        alpha = maxOf(fullPlayerFade(state.expansion), state.openingAmount)
                                     }
                                 }
                             }
                             .onGloballyPositioned { playerLayout = it }
                     ) {
-                        NowPlayingScreen(
-                            libraryViewModel = libraryViewModel,
-                            playbackViewModel = playbackViewModel,
-                            cover = playing?.cover,
-                            onBackClick = onClose,
-                            spin = spin,
-                            // The flying cover stands in for it until the player is fully open
-                            artworkAlpha = { if (state.expansion < 1f && artInPlayer != null) 0f else 1f },
-                            onArtworkPositioned = { artwork ->
-                                artInPlayer = artwork?.let { playerLayout?.localBoundingBoxOf(it) }
-                            }
-                        )
+                        CompositionLocalProvider(LocalPlayerSheet provides state) {
+                            NowPlayingScreen(
+                                libraryViewModel = libraryViewModel,
+                                playbackViewModel = playbackViewModel,
+                                cover = if (next != null) next.cover else playing?.cover,
+                                nextSongId = next?.songId,
+                                hidesStatusBar = state.isShown,
+                                onBackClick = onClose,
+                                spin = spin,
+                                // The flying cover stands in for it until that has landed
+                                artworkAlpha = {
+                                    val hasOwnCover = sheet != null && (sheet.rises || isOnRecord && !sheet.isLabel)
+                                    if (state.isCoverHome || artInPlayer == null || hasOwnCover) 1f else 0f
+                                },
+                                onArtworkPositioned = { artwork ->
+                                    artInPlayer = artwork?.let { playerLayout?.localBoundingBoxOf(it) }
+                                }
+                            )
+                        }
                     }
 
-                    // The mini player's details, fading as it opens. Its cover is the flying one below
+                    // The mini player's details, fading as it opens. Its cover is the flying one below. Once it has
+                    // faded it isn't placed at all, or its buttons could still be tapped over the player's own
+                    fun miniFade() = miniPlayerFade(state.expansion) * (1f - state.openingAmount)
                     MiniPlayer(
                         playing = playing,
                         playbackViewModel = playbackViewModel,
@@ -190,59 +241,104 @@ fun ExpandingPlayerBound(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(with(density) { card.height.toDp() })
-                            .graphicsLayer { alpha = miniPlayerFade(state.expansion) }
+                            .layout { measurable, constraints ->
+                                val mini = measurable.measure(constraints)
+                                layout(mini.width, mini.height) { if (miniFade() > 0f) mini.place(0, 0) }
+                            }
+                            .graphicsLayer { alpha = miniFade() }
                     )
+                }
 
-                    val artFrom = state.miniArtBounds?.let { art -> state.miniBounds?.let { art.translate(-it.topLeft) } }
-                    if (playing != null && artFrom != null) {
-                        val isOnRecord = holdWhileClosing(
-                            isCurrent = playbackViewModel.currentSongId != null,
-                            playbackViewModel.playingSide != null
-                        )
-                        Box(
-                            modifier = Modifier
-                                .layout { measurable, constraints ->
-                                    val to = artInPlayer
-                                    val e = state.expansion
-                                    val art = if (to == null || e >= 1f) Rect.Zero else artFrame(coverProgress(e), artFrom, to.scaledBy(frame().scale))
-                                    val placeable = measurable.measure(
-                                        Constraints.fixed(art.width.roundToInt().coerceAtLeast(0), art.height.roundToInt().coerceAtLeast(0))
-                                    )
-                                    layout(constraints.maxWidth, constraints.maxHeight) {
-                                        placeable.place(art.left.roundToInt(), art.top.roundToInt())
-                                    }
-                                }
-                        ) {
-                            AsyncImage(
-                                model = playing.cover,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        // From a circle to the large cover's rounded square, or a record's round label
-                                        val from = artFrom.width / 2
-                                        val to = if (isOnRecord) (artInPlayer?.width ?: 0f) / 2 * frame().scale
-                                        else cornerPx * frame().scale
-                                        if (isOnRecord) {
-                                            val isAtRest = state.expansion >= 1f
-                                            rotationZ = turn.follow(spin.floatValue, isAtRest) * coverProgress(state.expansion)
-                                        }
-                                        shape = RoundedCornerShape(from + (to - from) * coverProgress(state.expansion))
-                                        clip = true
-                                    }
-                            )
-                            // Comes in with the rest of the record. The light stays still, so it is outside of the spin
-                            if (isOnRecord) LabelFront(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = fullPlayerFade(state.expansion) }
-                            )
-                        }
-                    }
+                val lifted = state.lifted
+                if (sheet != null && lifted != null) {
+                    LiftedCoverCopy(state, lifted, from = sheet, origin = origin, spin = { spin.floatValue })
+                }
+
+                val large = artInPlayer
+                val hasMiniArt = miniArt != null && miniArt.width > 0f && miniArt.height > 0f
+                if (state.isShown && sheet == null && playing != null && hasMiniArt && large != null) {
+                    FlyingCover(
+                        state = state,
+                        cover = playing.cover,
+                        from = miniArt,
+                        to = large,
+                        corner = if (isOnRecord) large.width / 2 else cornerPx,
+                        isOnRecord = isOnRecord,
+                        spin = { spin.floatValue }
+                    )
                 }
             }
         }
+    }
+}
+
+/**
+ * The cover on its way between the mini player and the full player. It stays at its full size and is only
+ * scaled as it is drawn. Laying it out again each time would put it on whole pixels, which shows as a shake.
+ */
+@Composable
+private fun FlyingCover(
+    state: PlayerSheetState,
+    cover: String?,
+    from: Rect,
+    to: Rect,
+    corner: Float,
+    isOnRecord: Boolean,
+    spin: () -> Float
+) {
+    val density = LocalDensity.current
+    val turn = remember { CoverTurn() }
+    val placeholder = if (isOnRecord) R.drawable.vinyl_placeholder else R.drawable.cover_missing
+
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                if (state.isCoverHome) {
+                    alpha = 0f
+                    return@graphicsLayer
+                }
+                val place = coverPlace(state.lift, state.bloom, from, to)
+                val scale = place.width / to.width
+                val grown = state.bloom.coerceIn(0f, 1f)
+                transformOrigin = TransformOrigin(0f, 0f)
+                translationX = place.left
+                translationY = place.top
+                scaleX = scale
+                scaleY = scale
+                // From a circle to the large cover's rounded square, or a record's round label
+                shape = RoundedCornerShape(between(from.width / 2, corner, grown) / scale)
+                shadowElevation = if (isOnRecord) 0f else 18.dp.toPx() * grown
+                clip = true
+            }
+            .size(with(density) { to.width.toDp() }, with(density) { to.height.toDp() })
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (isOnRecord) rotationZ = turn.follow(spin(), state.isCoverHome) * state.bloom.coerceIn(0f, 1f)
+                }
+        ) {
+            // The mini player's own picture, which is there straight away, until the large one has loaded
+            if (cover != null) CoverImage(
+                path = cover,
+                placeholder = placeholder,
+                modifier = Modifier
+                    .graphicsLayer {
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = to.width / from.width
+                        scaleY = to.height / from.height
+                    }
+                    .size(with(density) { from.width.toDp() }, with(density) { from.height.toDp() })
+            )
+            CoverImage(path = cover, placeholder = placeholder, modifier = Modifier.fillMaxSize())
+        }
+        // Comes in with the rest of the record. The light stays still, so it is outside of the spin
+        if (isOnRecord) LabelFront(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = fullPlayerFade(state.expansion) }
+        )
     }
 }
 
@@ -263,5 +359,3 @@ internal class CoverTurn {
 
 /** The same angle, turning whichever way is shorter. */
 internal fun nearestTurn(degrees: Float): Float = if (degrees > 180f) degrees - 360f else degrees
-
-private fun Rect.scaledBy(scale: Float) = Rect(left * scale, top * scale, right * scale, bottom * scale)

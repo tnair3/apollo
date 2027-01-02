@@ -2,6 +2,7 @@ package com.tejasnair.apollo.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +30,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A row of choices where the selected one rounds out into a full pill. With [fitLabels], longer
- * labels get wider pills, so more of them fit in a row.
+ * labels get wider pills, so more of them fit in a row. Without [enabled] it still shows the choice, greyed out.
  */
 @Composable
 fun PillGroup(
@@ -40,11 +42,15 @@ fun PillGroup(
     onSelectedColour: Color = MaterialTheme.colorScheme.onPrimary,
     textStyle: TextStyle = MaterialTheme.typography.labelLarge,
     role: Role = Role.RadioButton,
-    fitLabels: Boolean = false
+    fitLabels: Boolean = false,
+    enabled: Boolean = true
 ) {
+    val visibility by animateFloatAsState(if (enabled) 1f else 0.4f, label = "pillVisibility")
+
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = visibility }
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -65,6 +71,7 @@ fun PillGroup(
                     .background(background)
                     .selectable(
                         selected = isSelected,
+                        enabled = enabled,
                         role = role,
                         onClick = { onSelected(index) }
                     )

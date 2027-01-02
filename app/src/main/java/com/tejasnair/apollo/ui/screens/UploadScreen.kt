@@ -135,7 +135,14 @@ internal fun UploadHeader(
     actions: @Composable () -> Unit = {}
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
-        PageHeader(path = PATH, title = title, command = command, onBack = onBack, actions = { actions() })
+        PageHeader(
+            path = PATH,
+            title = title,
+            command = command,
+            onBack = onBack,
+            iconRes = R.drawable.nav_upload,
+            actions = { actions() }
+        )
         Text(
             text = details,
             style = MaterialTheme.typography.labelMedium,
@@ -261,11 +268,11 @@ private fun Backlog(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.width(200.dp)
                 ) {
-                    StyledDropdownItem(R.drawable.add, "Files") {
+                    StyledDropdownItem(R.drawable.upload_file, "Files") {
                         showMenu = false
                         onChooseFiles()
                     }
-                    StyledDropdownItem(R.drawable.song_list, "Folder") {
+                    StyledDropdownItem(R.drawable.upload_folder, "Folder") {
                         showMenu = false
                         onChooseFolder()
                     }

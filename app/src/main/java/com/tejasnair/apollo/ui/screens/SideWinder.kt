@@ -1,17 +1,22 @@
 package com.tejasnair.apollo.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -20,20 +25,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.tejasnair.apollo.R
+import com.tejasnair.apollo.ui.components.RunningIcon
+import com.tejasnair.apollo.ui.components.WindRun
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Shorter than this is a tap, which does nothing. */
 private const val HOLD_MILLIS = 120L
+
+/** How long each arrow takes to reach the next one's place. */
+private const val ARROW_MILLIS = 320
 
 /** How far one step goes for screen readers, which can't hold a button. */
 internal const val WIND_STEP_MS = 10_000L
@@ -69,6 +79,9 @@ internal class SideWinder {
     var timeMs by mutableLongStateOf(0L)
         private set
     val isWinding: Boolean get() = direction != 0
+
+    /** Whether the side plays again once it is let go. */
+    var playsAfter by mutableStateOf(false)
 
     /** Runs until it is cancelled, which is when the button is let go or the page closes. */
     suspend fun wind(direction: Int, fromMs: Long, lengthMs: Long, onRelease: (timeMs: Long) -> Unit) {
@@ -108,6 +121,17 @@ internal fun WindButton(
     val scope = rememberCoroutineScope()
     val wind by rememberUpdatedState(onWind)
 
+    // The arrows run while the side is being wound, then finish the place they are on
+    var isRunning by remember { mutableStateOf(false) }
+    val place = remember { Animatable(0f) }
+    LaunchedEffect(isRunning) {
+        do {
+            // Between two places when it stops, and on one when it starts
+            val next = if (isRunning) floor(place.value) + 1f else ceil(place.value)
+            place.animateTo(next, tween(ARROW_MILLIS, easing = LinearEasing))
+        } while (isRunning)
+    }
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -120,7 +144,12 @@ internal fun WindButton(
                     awaitFirstDown().consume()
                     val job = scope.launch {
                         delay(HOLD_MILLIS.milliseconds)
-                        wind()
+                        isRunning = true
+                        try {
+                            wind()
+                        } finally {
+                            isRunning = false
+                        }
                     }
                     try {
                         // Keeps hold of the finger, so moving it a little doesn't drag the player down
@@ -142,8 +171,10 @@ internal fun WindButton(
                 }
             }
     ) {
-        Icon(
-            painter = painterResource(if (isForward) R.drawable.song_forward else R.drawable.song_rewind),
+        RunningIcon(
+            run = WindRun,
+            place = { place.value },
+            isBackwards = !isForward,
             contentDescription = null,
             tint = colours.onBackground,
             modifier = Modifier.size(22.dp)
